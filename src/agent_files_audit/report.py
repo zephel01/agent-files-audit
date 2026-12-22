@@ -65,6 +65,12 @@ class Coverage:
     data_files: int = 0                                      # 画像・フォントなど。中身は見ていない
     uninspected: list[str] = field(default_factory=list)     # "パス: 理由"
 
+    def __post_init__(self) -> None:
+        # 1回の検査で大きなファイルに使える残り。出力には含めないので、フィールドにはしない
+        from . import files
+        self.large_left = files.MAX_LARGE_TOTAL
+        self.hash_left = files.MAX_HASH_TOTAL
+
     def skip(self, path: object, reason: str) -> None:
         self.uninspected.append(f"{clean(str(path), 300)}: {reason}")
 

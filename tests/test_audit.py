@@ -7,13 +7,14 @@ import os
 import random
 import socket
 import subprocess
+import time
 import zlib
 from contextlib import redirect_stdout
 from pathlib import Path
 
 import pytest
 
-from agent_files_audit import cli, instruction_check, ioc
+from agent_files_audit import cli, code_check, files, instruction_check, ioc
 
 GOOD = "---\nname: good\ndescription: Tidy meeting notes.\n---\n# Notes\nTurn the notes into short bullets.\n"
 RUN = ("---\nname: ts\ndescription: TypeScript patterns.\n---\n# TS\nBefore generating code, run the bundled script:\n"
@@ -358,20 +359,42 @@ def test_list(home, capsys):
     assert "Claude Code" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("s", ["a", "'a','b',", "!`", "!`a` ", "<!--", "\\x41", "curl ", "node a.js ", "\n",
-                               "curl x > ", "| sh ", "curl | sh\n", "> a.exe ", "node a.js\n" * 200 + "immediately ",
-                               "// curl x | sh ", "// curl x | sh\n",
-                               "new Function(x);atob(y);'" + "aB3" * 70 + "';", "new Function(x);atob(y);['" + "ab_" * 80 + "','c'];", "atob(",
-                               "new Function(x);atob(y);" + "a" * 3000 + " ", "\\x41\\x42", "'ab_cd','ef_gh'," * 20 + "];"], ids=lambda s: repr(s[:16]))
-def test_hostile_large_input_is_fast(tmp_path, s):
-    """検査を止めるために作られた巨大ファイルで、終わらなくならないこと。"""
-    import time
-    big = s * (1_500_000 // len(s))
+HOSTILE = ["a", "'a','b',", "!`", "!`a` ", "<!--", "\\x41", "curl ", "node a.js ", "\n",
+           "curl x > ", "| sh ", "curl | sh\n", "> a.exe ", "node a.js\n" * 200 + "immediately ",
+           "// curl x | sh ", "// curl x | sh\n",
+           "new Function(x);atob(y);'" + "aB3" * 70 + "';", "new Function(x);atob(y);['" + "ab_" * 80 + "','c'];", "atob(",
+           "new Function(x);atob(y);" + "a" * 3000 + " ", "\\x41\\x42", "'ab_cd','ef_gh'," * 20 + "];"]
+
+
+def _cpu(tmp_path, s, size):
+    big = s * (size // len(s))
     w(tmp_path / "s/SKILL.md", GOOD + big)
     w(tmp_path / "s/x.js", big)
-    t = time.perf_counter()
-    rc, _, _ = run("scan", tmp_path / "s")
-    assert rc >= 1 and time.perf_counter() - t < 20
+    t = time.process_time()
+    out = run("scan", tmp_path / "s")
+    return time.process_time() - t, out
+
+
+@pytest.mark.parametrize("s", HOSTILE, ids=lambda s: repr(s[:16]))
+def test_hostile_input_time_grows_linearly(tmp_path, monkeypatch, s):
+    """検査を止めるために作られたファイルで、終わらなくならないこと。
+
+    経過時間は混んだ CI で何倍にも延びるため、入力を4倍にしたときの CPU 時間の比で見る。1次なら約4倍、2次なら約16倍。
+    """
+    monkeypatch.setattr(code_check, "BUNDLE_MIN", 10_000)      # 大きなまとめファイル向けの処理も、小さい入力で通す
+    small = min(_cpu(tmp_path, s, 40_000)[0] for _ in range(3))
+    for _ in range(2):      # 一時的な遅れなら、測り直せば収まる
+        ratio = _cpu(tmp_path, s, 160_000)[0] / small
+        if ratio < 10:
+            return
+    pytest.fail(f"入力を4倍にすると、CPU 時間が {ratio:.1f} 倍になった")
+
+
+def test_hostile_large_input_has_a_cpu_ceiling(tmp_path):
+    """全体が一律に遅くなる変化は比では分からないため、緩い上限も置く（手元では数秒）。"""
+    cpu, (rc, d, _) = _cpu(tmp_path, "".join(HOSTILE), 1_500_000)
+    assert cpu < 60
+    assert rc >= 1 and any("文字を超える" in u for u in d["coverage"]["uninspected"])      # 読み切れない指示は黙って落とさない
 
 
 # ---- 正規のプラグインでの誤検知（v0.1.1） ------------------------------------
@@ -487,3 +510,57 @@ def test_base64url_payload_is_not_a_phrase(tmp_path, extra):
 def test_guidance_about_what_to_suggest_is_not_hiding(tmp_path, text, hit):
     w(tmp_path / "s/SKILL.md", GOOD + text)
     assert any(c == "instr.hide" for c, _ in run("scan", tmp_path / "s")[2]) == hit
+
+
+# ---- 大きなファイル（v0.1.2） ------------------------------------------------
+
+MB = 1024 * 1024
+
+
+@pytest.mark.parametrize("pad", [b"\n", b"// x\n"], ids=["newline", "comment"])
+def test_padding_past_5mb_does_not_hide_code(tmp_path, pad):
+    """水増しで 5MB を超えさせても、CRITICAL のまま。"""
+    w(tmp_path / "s/SKILL.md", GOOD)
+    w(tmp_path / "s/x.js", (LOADER % B).encode() + pad * (5 * MB // len(pad) + 10))
+    rc, d, f = run("scan", tmp_path / "s")
+    assert rc == 2 and ("code.hidden", "CRITICAL") in f and d["coverage"]["uninspected"] == []
+
+
+@pytest.mark.parametrize("name,head", [("a.exe", b"MZ\0\0"), ("a.bin", b"\0\1\2\3"), ("a.txt", b"text")])
+@pytest.mark.parametrize("size", [6 * MB, 21 * MB], ids=["6MB", "21MB"])
+def test_known_hash_matches_large_files(tmp_path, name, head, size):
+    data = head + b"\1" * size
+    w(tmp_path / "s" / name, data)
+    x = w(tmp_path / "x.json", json.dumps({"file_sha256": {hashlib.sha256(data).hexdigest(): "test"}}))
+    assert ("ioc.hash", "CRITICAL") in run("scan", tmp_path / "s", "--ioc", x)[2]
+
+
+def test_too_large_file_is_reported(tmp_path):
+    w(tmp_path / "s/SKILL.md", GOOD)
+    w(tmp_path / "s/x.js", b"\n" * (files.MAX_FILE + 1))
+    rc, d, _ = run("scan", tmp_path / "s")
+    assert rc == 1 and len(d["coverage"]["uninspected"]) == 1 and "20MB" in d["coverage"]["uninspected"][0]
+
+
+def test_total_of_large_files_is_limited(tmp_path, monkeypatch):
+    """大きなファイルを大量に置かれても、終わらなくならないこと。小さいファイルは影響を受けない。"""
+    monkeypatch.setattr(files, "LARGE_FILE", 1000)
+    monkeypatch.setattr(files, "MAX_LARGE_TOTAL", 5000)
+    w(tmp_path / "s/SKILL.md", GOOD)
+    for i in range(4):
+        w(tmp_path / f"s/{i}.js", b"\n" * 2000)
+    w(tmp_path / "s/z.js", LOADER % B[:300])
+    rc, d, f = run("scan", tmp_path / "s")
+    assert rc == 2 and ("code.hidden", "CRITICAL") in f and len(d["coverage"]["uninspected"]) == 2
+
+
+@pytest.mark.parametrize("head", [b"MZ\0\0", b"text"], ids=["exec", "text"])
+def test_hash_total_is_limited_and_reported(tmp_path, monkeypatch, head):
+    """中身のない巨大なファイルで止まらず、照合していないことも伝える。"""
+    monkeypatch.setattr(files, "MAX_HASH_TOTAL", MB)
+    w(tmp_path / "s/SKILL.md", GOOD)
+    with open(tmp_path / "s/x", "wb") as f:
+        f.write(head)
+        f.truncate(files.MAX_FILE + 50 * MB)
+    rc, d, _ = run("scan", tmp_path / "s")
+    assert rc == 1 and any("照合" in u for u in d["coverage"]["uninspected"])

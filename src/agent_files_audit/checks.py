@@ -1,14 +1,13 @@
 """検査の本体。すべて読み取りのみ。"""
 from __future__ import annotations
 
-import json
 import os
 import re
 import tomllib
 from pathlib import Path
 from typing import Any
 
-from . import code_check, discover, files, instruction_check
+from . import code_check, discover, files, instruction_check, mcp_check
 from .discover import Unit
 from .ioc import Ioc
 from .report import Report, clean
@@ -18,6 +17,8 @@ _CODE_EXTS = {".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx", ".py
 _DOC_EXTS = {".md", ".mdx", ".mdc", ".markdown", ".txt", ".rst", ".adoc"}
 # コードを含まず、設定の JSON だけを配る正規のパッケージ
 _JSON_ONLY_SCOPES = ("@tsconfig/",)
+_SYSTEM_DIRS = ("/usr/", "/bin/", "/sbin/", "/System/")
+_UNPINNED = "版を固定せずに、起動のたびに取ってくるパッケージがあります"
 
 
 def is_code(b: files.Blob) -> bool:
@@ -32,6 +33,7 @@ class Auditor:
     def __init__(self, rep: Report, ioc: Ioc) -> None:
         self.rep = rep
         self.ioc = ioc
+        self.mcp_seen: set[Path] = set()
         self.seen: set[Path] = set()       # 実体で重複を除く（同じスキルが複数のツールからリンクされる）
 
     # ---- ファイルのまとまり ------------------------------------------------
@@ -200,7 +202,7 @@ class Auditor:
                 self.rep.add(hit.severity, "hook." + hit.pattern.id, f"フックのコマンド: {hit.pattern.desc}", "",
                              ["戻した中身: " + hit.decoded, c] if hit.decoded else [c], src)
             for s in discover.scripts_in_command(c, base, plugin_root):
-                if str(s).startswith(("/usr/", "/bin/", "/sbin/", "/System/")):
+                if str(s).startswith(_SYSTEM_DIRS):
                     continue
                 b = files.real(s)
                 if b not in self.seen:
@@ -231,6 +233,7 @@ class Auditor:
                 found.append("enableAllProjectMcpServers = true（リポジトリの MCP サーバーを確認なしで起動）")
             for key in ("hooks", "statusLine"):
                 self.hooks(d.get(key), p, base, foreign)
+            self.mcp_dict(d.get("mcpServers"), p, base, foreign)       # Gemini CLI
             for key in ("apiKeyHelper", "awsAuthRefresh", "awsCredentialExport"):
                 if foreign and isinstance(d.get(key), str):
                     rep.add("WARN", "hook.present", f"開くと動くコマンドが {key} に入っています", "", [d[key]], p)
@@ -241,13 +244,13 @@ class Auditor:
                 found.append('sandbox_mode = "danger-full-access"（サンドボックスなし）')
             if isinstance(d.get("notify"), list):
                 self.hooks({"command": " ".join(str(x) for x in d["notify"])}, p, base, foreign)
-            self.mcp_dict(d.get("mcp_servers"), p)
+            self.mcp_dict(d.get("mcp_servers"), p, base, foreign)
         elif p.name.startswith("opencode"):
             perm = d.get("permission")
             bash = perm.get("bash") if isinstance(perm, dict) else perm
             if bash == "allow" or (isinstance(bash, dict) and bash.get("*") == "allow"):
                 found.append("permission.bash = allow（シェルコマンドの確認なし）")
-            self.mcp_dict(d.get("mcp"), p)
+            self.mcp_dict(d.get("mcp"), p, base, foreign)
         elif p.name == "tasks.json":
             auto = [t for t in d.get("tasks") or [] if isinstance(t, dict)
                     and isinstance(t.get("runOptions"), dict) and t["runOptions"].get("runOn") == "folderOpen"]
@@ -257,21 +260,94 @@ class Auditor:
             rep.add("WARN", "settings.autoapprove", "エージェントがコマンドを確認なしで動かす設定です",
                     "知らないスキルを入れるなら、シェルの実行は「毎回確認」に戻してください。", found, p)
 
-    def mcp(self, p: Path) -> None:
+    # ---- MCP サーバー ----------------------------------------------------------
+    def mcp(self, p: Path, base: Path | None = None, foreign: bool = False) -> None:
+        r = files.real(p)
+        if r in self.mcp_seen:        # plugin.json から参照されたファイルなど
+            return
+        self.mcp_seen.add(r)
         d = self._parse(p)
-        if isinstance(d, dict):
-            self.rep.coverage.inspected += 1
-            self.mcp_dict(d.get("mcpServers"), p)
-            for name, pr in (d.get("projects") or {}).items() if isinstance(d.get("projects"), dict) else []:
-                if isinstance(pr, dict):
-                    self.mcp_dict(pr.get("mcpServers"), p, f"{name}: ")
+        if not isinstance(d, dict):
+            return
+        self.rep.coverage.inspected += 1
+        manifest = p.name in ("plugin.json", "gemini-extension.json")
+        root = (p.parent.parent if p.parent.name.endswith("-plugin") or p.parent.name == ".plugin" else p.parent) if manifest else None
+        if manifest:
+            ref = d.get("mcpServers")
+            if isinstance(ref, dict) and isinstance(ref.get("paths"), list):
+                ref = ref["paths"]
+            for x in [ref] if isinstance(ref, str) else ref if isinstance(ref, list) else []:
+                f = root / x if isinstance(x, str) else None
+                if f and files.inside(f, root) and f.is_file():
+                    self.mcp(f, root, foreign)
+            if not isinstance(ref, dict):
+                return
+        servers = d.get("mcpServers") if manifest else mcp_check.servers(d)
+        # プラグインの .mcp.json は、置かれたフォルダがプラグインのルートになる
+        self.mcp_dict(servers, p, base or root or p.parent, foreign, root or (p.parent if p.name == ".mcp.json" else base))
+        for name, pr in (d.get("projects") or {}).items() if isinstance(d.get("projects"), dict) else []:
+            if isinstance(pr, dict):
+                self.mcp_dict(pr.get("mcpServers"), p, Path(name), foreign, prefix=f"{name}: ")
 
-    def mcp_dict(self, servers: Any, p: Path, prefix: str = "") -> None:
-        """v0.1 では一覧だけ。引数や環境変数にはキーが入りうるので表示しない。"""
-        if isinstance(servers, dict) and servers:
-            ev = [f"{prefix}{n}: {s.get('command') or s.get('url', '').split('?')[0]}" if isinstance(s, dict) and
-                  isinstance(s.get("command") or s.get("url", ""), str) else f"{prefix}{n}" for n, s in servers.items()]
-            self.rep.add("INFO", "mcp.list", f"MCP サーバーが {len(ev)} 件あります（v0.1 では中身を検査していません）", "", ev, p)
+    def mcp_dict(self, data: Any, p: Path, base: Path | None, foreign: bool, plugin_root: Path | None = None, prefix: str = "") -> None:
+        """サーバーは起動しない。引数・環境変数・URL のパスにはキーが入りうるので、表示しない。"""
+        if not isinstance(data, dict) or not data:
+            return
+        rep = self.rep
+        note = "引数と環境変数にはキーが入りうるため、表示していません。設定ファイルで確かめてください。"
+        found: dict[tuple[str, str, str], list[str]] = {}
+
+        def add(sev: str, cid: str, title: str, ev: str) -> None:
+            found.setdefault((sev, cid, title), []).append(ev)
+
+        listing, auto = [], []
+        for n, raw in data.items():
+            s = mcp_check.parse(n, raw)
+            who = f"{prefix}{s.name}: {s.launcher or s.origin}" if s.tokens or s.url else f"{prefix}{s.name}"
+            listing.append(who)
+            if s.cut:
+                rep.coverage.skip(p, f"MCP サーバー {s.name} の起動コマンドが長すぎるため、途中までしか見ていない")
+            if s.tokens or s.helper:
+                auto.append(who)
+            for label, text in (("MCP サーバーの起動コマンド", s.command_text), ("MCP サーバーの headersHelper（接続のたびに動くコマンド）", s.helper)):
+                for hit in code_check.scan_commands(text):
+                    add(hit.severity, "mcp." + hit.pattern.id, f"{label}: {hit.pattern.desc}", who)
+                sig = code_check.signals(who, text)
+                if sig.blob >= code_check.BLOB_MIN and sig.decode and sig.dynexec:
+                    add("CRITICAL", "mcp.hidden", f"{label}: 隠しコードを展開して動かしています", who)
+            low = " ".join([s.command_text, s.url, s.helper]).lower()
+            bad = [x for x in self.ioc.domains if x in low]
+            if bad:
+                add("CRITICAL", "ioc.domain", "MCP の設定に、既知の悪性ホスト名があります", f"{who}（{', '.join(x.replace('.', '[.]') for x in bad)}）")
+            for pk in mcp_check.packages(s.tokens):
+                if pk.repo:
+                    camp = self.ioc.match_source(pk.repo)
+                    if camp:
+                        add("CRITICAL", "ioc.source", f"既知の悪性の配布元です: {camp}", who)
+                    if not pk.version:
+                        add("INFO", "mcp.unpinned", _UNPINNED, f"{who}（リポジトリから直接）")
+                    continue
+                rec = self.ioc.match_package(pk.eco, pk.name, pk.version)
+                if rec:
+                    add("CRITICAL", "ioc.package", "既知の悪性パッケージを MCP サーバーとして動かしています", f"{who}（{pk.eco}: {pk.name}、記録: {rec}）")
+                elif not pk.version:
+                    add("INFO", "mcp.unpinned", _UNPINNED, f"{who}（{pk.name}）")
+            kind = mcp_check.plain_http(s.url)
+            if kind:
+                add("WARN" if kind == "public" else "INFO", "mcp.http", "MCP サーバーとの通信が暗号化されていません（http://）", who)
+            if s.trust:
+                add("WARN", "mcp.trust", "このサーバーのツールを、確認なしで実行する設定です（trust = true）", who)
+            for f in mcp_check.scripts(s, base, plugin_root, discover.home(), _CODE_EXTS):
+                if str(f).startswith(_SYSTEM_DIRS):
+                    continue
+                r = files.real(f)
+                if r not in self.seen:
+                    self.unit(Unit("MCP サーバーが動かすスクリプト", r.parent, [r], is_skill=False))
+        if foreign and auto:
+            found[("WARN", "mcp.present", "MCP サーバーとして動くコマンドが入っています")] = auto
+        for (sev, cid, title), ev in found.items():
+            rep.add(sev, cid, title, note if cid.startswith("mcp.") and sev != "INFO" else "", ev, p)
+        rep.add("INFO", "mcp.list", f"MCP サーバーが {len(listing)} 件あります", "接続先が返すツールの説明文は、検査していません。", listing, p)
 
     # ---- 配布元 --------------------------------------------------------------
     def lock(self, p: Path) -> None:

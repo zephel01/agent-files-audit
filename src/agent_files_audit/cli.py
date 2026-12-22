@@ -22,6 +22,13 @@ def _plugin(a: Auditor, root: Path) -> None:
         pr = hj.parent.parent if hj.parent.name == "hooks" else hj.parent
         if d is not None:
             a.hooks(d, hj, pr, foreign=False, plugin_root=pr)
+    for p in _mcp_files(files.real(root)):
+        a.mcp(p, None, foreign=False)
+
+
+def _mcp_files(root: Path) -> list[Path]:
+    """プラグインや拡張が持つ、MCP サーバーの設定。"""
+    return sorted(p for n in discover.PLUGIN_MCP for p in root.rglob(n) if "node_modules" not in p.relative_to(root).parts and p.is_file())
 
 
 def audit_found(a: Auditor, found: dict[str, list[Path]], base: Path | None, foreign: bool) -> None:
@@ -41,7 +48,7 @@ def audit_found(a: Auditor, found: dict[str, list[Path]], base: Path | None, for
     for p in found.get("settings", []):
         a.settings(p, base, foreign)
     for p in found.get("mcp", []):
-        a.mcp(p)
+        a.mcp(p, base, foreign)
 
 
 def cmd_list(args: argparse.Namespace) -> int:
@@ -125,6 +132,9 @@ def cmd_scan(args: argparse.Namespace) -> Report:
                         found[k].append(f)
         if f.name == "hooks.json" and f not in found.setdefault("hooks", []):
             found["hooks"].append(f)
+    for f in _mcp_files(base):
+        if f not in found.setdefault("mcp", []):
+            found["mcp"].append(f)
     only = {k: v for k, v in found.items() if k in ("settings", "mcp", "locks")}
     only["hooks"] = [p for p in found.get("hooks", []) if p.name == "hooks.json"]
     audit_found(a, only, base, foreign=True)

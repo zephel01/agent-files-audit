@@ -104,15 +104,17 @@ Skill folders are audited for every tool.
 | Tool | Reads besides skills |
 |---|---|
 | Shared (`~/.agents`) | AGENTS.md, the `npx skills` lock file |
-| Claude Code | CLAUDE.md, agents, commands, hooks, plugins, settings, MCP list |
+| Claude Code | CLAUDE.md, agents, commands, hooks, plugins, settings, MCP servers |
 | Codex CLI | AGENTS.md, prompts, hooks, plugins, config.toml |
-| Cursor | rules, commands, hooks, MCP list |
+| Cursor | rules, commands, hooks, MCP servers |
 | Hermes Agent | SOUL.md, hooks, source records |
 | OpenClaw | AGENTS.md, SOUL.md, hooks |
 | Gemini CLI / Antigravity | GEMINI.md, commands, extensions |
 | Grok | GROK.md, plugins |
 | opencode | AGENTS.md, agent, command, plugins, opencode.json |
-| Others (Qwen, Kiro, Windsurf, …) | — (skills only) |
+| Claude Desktop | MCP servers |
+| VS Code / GitHub Copilot | MCP servers, tasks.json in repositories |
+| Others (Qwen, Kiro, Windsurf, …) | — (skills only; also MCP servers for Windsurf) |
 
 Locations come from sources such as official docs and the `npx skills` agent list, and not all of them were verified on a real machine. Check with `agent-files-audit list -v` and correct them as described below.
 
@@ -134,6 +136,8 @@ Locations come from sources such as official docs and the `npx skills` agent lis
 | `instr.invisible`<br>`instr.comment`<br>`instr.hide` | CRITICAL<br>to INFO | Invisible text, instructions in comments, text that hides things from the user |
 | `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | Unprompted shell access, hooks inside a skill |
 | `hook.*` | CRITICAL<br>to INFO | Commands that run automatically, and the scripts they call |
+| `mcp.*` | CRITICAL<br>to INFO | Commands that start MCP servers, including `headersHelper` and the scripts they call. Also `http://` servers, `trust = true` and packages without a fixed version (INFO). Arguments, environment variables and URL paths are never printed |
+| `ioc.package` | CRITICAL | MCP servers started from known malicious npm / PyPI packages |
 | `settings.autoapprove` | WARN | Settings that let the agent run commands without asking |
 | `cmd.*` | CRITICAL<br>to INFO | Reverse shells, encoded PowerShell and similar. Encoded PowerShell is decoded and shown, and is WARN if nothing risky is found. One step lower inside documents |
 | `host.trace` | CRITICAL | Files left on Windows, such as `dxgibudget.exe` (also checked from WSL) |
@@ -141,7 +145,7 @@ Locations come from sources such as official docs and the `npx skills` agent lis
 
 ## Limits
 
-It does not look inside archives, files over 20 MB or unknown binaries. Text files over 5 MB are inspected up to 100 MB in total per run; anything beyond that is reported as uninspected. It can miss heavy obfuscation, code assembled only at run time, and instructions that are dangerous only in meaning. MCP servers are listed but not checked. Windows traces cover known file names only, so a clean result does not prove that a machine is uninfected.
+It does not look inside archives, files over 20 MB or unknown binaries. Text files over 5 MB are inspected up to 100 MB in total per run; anything beyond that is reported as uninspected. It can miss heavy obfuscation, code assembled only at run time, and instructions that are dangerous only in meaning. MCP servers are neither started nor contacted, so tool descriptions they return are not checked; for a local server only the script it starts is inspected. MCP settings in YAML (such as Hermes) are not read. Known bad packages are limited to names containing `mcp`. Windows traces cover known file names only, so a clean result does not prove that a machine is uninfected.
 
 Scanning this repository itself reports CRITICAL. That is expected: the IOC data and the tests contain the strings the tool looks for.
 
@@ -157,7 +161,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-Tests use no malware samples. Discovery is based on [relic-backup](https://github.com/zephel01/relic-backup); output and some patterns come from [hf-model-audit](https://github.com/zephel01/hf-model-audit). The LeaderboardCoup source list is public data from JFrog Security Research.
+Tests use no malware samples. Discovery is based on [relic-backup](https://github.com/zephel01/relic-backup); output and some patterns come from [hf-model-audit](https://github.com/zephel01/hf-model-audit). The LeaderboardCoup source list is public data from JFrog Security Research. The list of malicious MCP packages comes from [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages) (Apache-2.0); update it with `tools/update_mcp_packages.py`.
 
 Changes: [CHANGELOG.md](CHANGELOG.md)
 

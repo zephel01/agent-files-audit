@@ -12,3 +12,4 @@ skills = [
 ]
 instructions = ["~/.qwen/QWEN.md"]
 settings = ["~/.aider.conf.yml"]
+mcp = ["~/.codeium/windsurf/mcp_config.json"]

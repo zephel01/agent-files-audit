@@ -1,0 +1,14 @@
+name = "others"
+title = "その他のツール"
+note = "スキルの置き場所だけを見る（npx skills 1.12.2 の対応一覧から）"
+
+[paths]
+skills = [
+    "~/.qwen/skills", "~/.kiro/skills", "~/.windsurf/skills", "~/.codeium/windsurf/skills",
+    "~/.continue/skills", "~/.trae/skills", "~/.trae-cn/skills", "~/.kode/skills", "~/.config/agents/skills",
+    "~/.config/goose/skills", "~/.config/crush/skills", "~/.copilot/skills", "~/.factory/skills",
+    "~/.roo/skills", "~/.cline/skills", "~/.kimi/skills", "~/.junie/skills", "~/.augment/skills",
+    "~/.bob/skills", "~/.forge/skills", "~/.codebuddy/skills", "~/.neovate/skills",
+]
+instructions = ["~/.qwen/QWEN.md"]
+settings = ["~/.aider.conf.yml"]

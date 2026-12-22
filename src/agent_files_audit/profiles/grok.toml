@@ -1,0 +1,9 @@
+name = "grok"
+title = "Grok（Grok Build / grok-cli）"
+home_env = "GROK_HOME"
+home_default = "~/.grok"
+
+[paths]
+skills = ["$HOME_DIR/skills"]
+instructions = ["$HOME_DIR/GROK.md"]
+plugins = ["$HOME_DIR/plugins"]

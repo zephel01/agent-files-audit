@@ -1,0 +1,9 @@
+name = "gemini-cli"
+title = "Gemini CLI / Antigravity"
+
+[paths]
+skills = ["~/.gemini/skills", "~/.gemini/config/skills", "~/.gemini/antigravity/skills"]
+instructions = ["~/.gemini/GEMINI.md"]
+agents = ["~/.gemini/commands"]
+plugins = ["~/.gemini/extensions"]
+settings = ["~/.gemini/settings.json"]

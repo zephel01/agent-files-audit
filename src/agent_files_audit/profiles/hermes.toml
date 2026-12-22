@@ -1,0 +1,10 @@
+name = "hermes"
+title = "Hermes Agent"
+home_env = "HERMES_HOME"
+home_default = "~/.hermes"
+
+[paths]
+skills = ["$HOME_DIR/skills"]
+instructions = ["$HOME_DIR/SOUL.md", "$HOME_DIR/AGENTS.md"]
+hooks = ["$HOME_DIR/hooks"]
+locks = ["$HOME_DIR/skills/.hub/lock.json"]

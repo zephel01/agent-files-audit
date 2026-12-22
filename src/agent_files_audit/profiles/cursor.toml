@@ -1,0 +1,9 @@
+name = "cursor"
+title = "Cursor"
+
+[paths]
+skills = ["~/.cursor/skills"]
+instructions = ["~/.cursor/rules"]
+agents = ["~/.cursor/commands", "~/.cursor/agents"]
+hooks = ["~/.cursor/hooks.json", "~/.cursor/hooks"]
+mcp = ["~/.cursor/mcp.json"]

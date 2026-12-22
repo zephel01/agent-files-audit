@@ -1,0 +1,7 @@
+name = "openclaw"
+title = "OpenClaw"
+
+[paths]
+skills = ["~/.openclaw/skills", "~/.openclaw/workspace/skills", "~/.clawdbot/skills", "~/.moltbot/skills"]
+instructions = ["~/.openclaw/workspace/AGENTS.md", "~/.openclaw/workspace/SOUL.md"]
+hooks = ["~/.openclaw/hooks"]

@@ -1,0 +1,12 @@
+name = "codex"
+title = "Codex CLI"
+home_env = "CODEX_HOME"
+home_default = "~/.codex"
+
+[paths]
+skills = ["$HOME_DIR/skills"]
+instructions = ["$HOME_DIR/AGENTS.md", "$HOME_DIR/AGENTS.override.md"]
+agents = ["$HOME_DIR/prompts"]
+hooks = ["$HOME_DIR/hooks.json"]
+plugins = ["$HOME_DIR/plugins/cache"]
+settings = ["$HOME_DIR/config.toml"]

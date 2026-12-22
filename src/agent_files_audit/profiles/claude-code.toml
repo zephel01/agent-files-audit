@@ -1,0 +1,13 @@
+name = "claude-code"
+title = "Claude Code"
+home_env = "CLAUDE_CONFIG_DIR"
+home_default = "~/.claude"
+
+[paths]
+skills = ["$HOME_DIR/skills"]
+instructions = ["$HOME_DIR/CLAUDE.md", "$HOME_DIR/rules"]
+agents = ["$HOME_DIR/agents", "$HOME_DIR/commands"]
+hooks = ["$HOME_DIR/hooks"]
+plugins = ["$HOME_DIR/plugins/cache"]
+settings = ["$HOME_DIR/settings.json", "$HOME_DIR/settings.local.json"]
+mcp = ["~/.claude.json"]

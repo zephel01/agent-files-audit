@@ -1,0 +1,8 @@
+name = "agents-shared"
+title = "共通（~/.agents）"
+note = "npx skills の標準の置き場所。Codex・Cursor・OpenCode など多くのツールが読む"
+
+[paths]
+skills = ["~/.agents/skills"]
+instructions = ["~/AGENTS.md", "~/.agents/AGENTS.md"]
+locks = ["~/.agents/.skill-lock.json"]

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-files-audit"
+dynamic = ["version"]
+description = "Read-only security audit for AI agent skills, instruction files, hooks and settings"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "zephel01" }]
+keywords = ["agent-skills", "claude-code", "codex", "cursor", "security", "supply-chain"]
+classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS Independent", "Topic :: Security"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+agent-files-audit = "agent_files_audit.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/zephel01/agent-files-audit"
+
+[tool.setuptools.dynamic]
+version = { attr = "agent_files_audit.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+agent_files_audit = ["data/*.json", "profiles/*.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

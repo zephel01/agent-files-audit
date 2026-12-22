@@ -1,0 +1,9 @@
+name = "opencode"
+title = "opencode"
+
+[paths]
+skills = ["~/.config/opencode/skills", "~/.config/opencode/skill"]
+instructions = ["~/.config/opencode/AGENTS.md"]
+agents = ["~/.config/opencode/agent", "~/.config/opencode/agents", "~/.config/opencode/command", "~/.config/opencode/commands"]
+plugins = ["~/.config/opencode/plugin", "~/.config/opencode/plugins"]
+settings = ["~/.config/opencode/opencode.json", "~/.config/opencode/opencode.jsonc"]

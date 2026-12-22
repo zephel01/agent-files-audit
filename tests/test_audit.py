@@ -5,6 +5,7 @@ import io
 import json
 import os
 import random
+import re
 import socket
 import subprocess
 import time
@@ -701,3 +702,30 @@ def test_hostile_mcp_is_fast_and_reported(home, server):
 def test_mcp_package_data():
     p = ioc.load().packages
     assert len(p) > 150 and all(k.startswith(("npm:", "pypi:")) and v["versions"] for k, v in p.items())
+
+
+# ---- 説明文書 ---------------------------------------------------------------
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = [ROOT / "README.md", ROOT / "README.ja.md", *sorted((ROOT / "docs").glob("*.md"))]
+
+
+@pytest.mark.parametrize("lang", ["", ".ja"], ids=["en", "ja"])
+def test_every_check_id_is_documented(lang):
+    src = "".join(p.read_text("utf-8") for p in (ROOT / "src/agent_files_audit").glob("*.py"))
+    ids = set(re.findall(r'"((?:code|pkg|file|instr|skill|hook|settings|host|source|coverage|mcp|ioc)\.[a-z_]+)"', src)) - {"skill.md", "ioc.json"}
+    ids |= {p.id for p in code_check.COMMANDS}
+    text = "".join((ROOT / f"docs/{n}{lang}.md").read_text("utf-8") for n in ("checks", "mcp"))
+    assert len(ids) > 40 and not {i for i in ids if f"`{i}`" not in text}
+
+
+@pytest.mark.parametrize("doc", DOCS, ids=lambda p: p.name)
+def test_links_in_documents_work(doc):
+    def anchors(p):
+        heads = re.findall(r"^#+ (.+)$", p.read_text("utf-8"), re.M)
+        return {re.sub(r"[^\w\- ]", "", h.lower()).replace(" ", "-") for h in heads}
+    for link in re.findall(r"\]\((?!https?:)([^)]+)\)", doc.read_text("utf-8")):
+        path, _, anchor = link.partition("#")
+        target = (doc.parent / path).resolve() if path else doc
+        assert target.exists(), link
+        assert not anchor or anchor in anchors(target), link

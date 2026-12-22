@@ -4,6 +4,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+- Documentation in English and Japanese: reading results and all check IDs, MCP server checks, and extending the tool, JSON output and CI. A test keeps the ID list complete.
+
 ## [0.1.3] - 2026-12-22
 
 ### Added

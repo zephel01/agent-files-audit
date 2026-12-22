@@ -18,7 +18,7 @@
 
 ---
 
-A read-only command-line audit for the **skills, instruction files, hooks and settings** of AI agents such as Claude Code, Codex, Cursor and Hermes. It never runs what it inspects.
+A read-only command-line audit for the **skills, instruction files, hooks, settings and MCP servers** of AI agents such as Claude Code, Codex, Cursor and Hermes. It never runs what it inspects.
 
 In December 2026, about 10,000 fake skills carrying an infostealer were listed on skills.sh ([JFrog's report](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)). This tool checks known sources, but it mainly looks for **skills whose structure doesn't make sense**.
 
@@ -31,6 +31,7 @@ In December 2026, about 10,000 fake skills carrying an infostealer were listed o
 - [How it works](#how-it-works)
 - [Install](#install)
 - [Quick start](#quick-start)
+- [When something is found](#when-something-is-found)
 - [Example output](#example-output)
 - [Supported tools](#supported-tools)
 - [Checks](#checks)
@@ -38,6 +39,8 @@ In December 2026, about 10,000 fake skills carrying an infostealer were listed o
 - [Extending](#extending)
 - [Development](#development)
 - [License](#license)
+
+More: [Reading results and check IDs](docs/checks.md) · [MCP server checks](docs/mcp.md) · [Extending, JSON and CI](docs/extending.md)
 
 ## Highlights
 
@@ -53,7 +56,7 @@ flowchart LR
     A["~/.claude<br/>~/.agents<br/>~/.codex …"] -->|"host"| C(["Discover"])
     B["Repository<br/>to install"] -->|"scan"| C
     C --> D["Structure<br/>hidden code<br/>fake packages"]
-    C --> E["Instructions<br/>hooks<br/>settings"]
+    C --> E["Instructions<br/>hooks<br/>settings, MCP"]
     C --> F["Sources<br/>hashes<br/>traces"]
     D --> G["No findings<br/>WARN<br/>CRITICAL"]
     E --> G
@@ -68,6 +71,15 @@ pipx install git+https://github.com/zephel01/agent-files-audit
 
 agent-files-audit --version
 ```
+
+Update and uninstall:
+
+```bash
+pipx install --force git+https://github.com/zephel01/agent-files-audit   # latest version
+pipx uninstall agent-files-audit
+```
+
+If you see `pipx needs uv>=...`, update uv or add `--backend pip`. The lists of known malicious entries are updated with the tool.
 
 Without installing:
 
@@ -89,6 +101,16 @@ agent-files-audit scan ./review           # audit a repository before installing
 
 Exit codes: `0` no findings, `1` WARN, partly uninspected or nothing to inspect, `2` CRITICAL, `3` error.
 
+`host` can take several minutes when large plugins are installed.
+
+## When something is found
+
+- **CRITICAL**: don't install it. If it is already installed, stop using it and look inside. False positives are possible.
+- **WARN**: also appears in legitimate files. Open the location shown and confirm the source and purpose.
+- **`host.trace`, `ioc.decoy`**: the machine is probably already infected. Disconnect it and change passwords from a different, trusted device.
+
+Don't run the script while checking. [Reading results and check IDs](docs/checks.md) explains what to do for each ID.
+
 ## Example output
 
 <p align="center">
@@ -105,13 +127,13 @@ Skill folders are audited for every tool.
 |---|---|
 | Shared (`~/.agents`) | AGENTS.md, the `npx skills` lock file |
 | Claude Code | CLAUDE.md, agents, commands, hooks, plugins, settings, MCP servers |
-| Codex CLI | AGENTS.md, prompts, hooks, plugins, config.toml |
+| Codex CLI | AGENTS.md, prompts, hooks, plugins, config.toml, MCP servers |
 | Cursor | rules, commands, hooks, MCP servers |
 | Hermes Agent | SOUL.md, hooks, source records |
 | OpenClaw | AGENTS.md, SOUL.md, hooks |
-| Gemini CLI / Antigravity | GEMINI.md, commands, extensions |
+| Gemini CLI / Antigravity | GEMINI.md, commands, extensions, settings, MCP servers |
 | Grok | GROK.md, plugins |
-| opencode | AGENTS.md, agent, command, plugins, opencode.json |
+| opencode | AGENTS.md, agent, command, plugins, opencode.json, MCP servers |
 | Claude Desktop | MCP servers |
 | VS Code / GitHub Copilot | MCP servers, tasks.json in repositories |
 | Others (Qwen, Kiro, Windsurf, …) | — (skills only; also MCP servers for Windsurf) |
@@ -119,6 +141,8 @@ Skill folders are audited for every tool.
 Locations come from sources such as official docs and the `npx skills` agent list, and not all of them were verified on a real machine. Check with `agent-files-audit list -v` and correct them as described below.
 
 ## Checks
+
+The main ones. See [all check IDs](docs/checks.md#check-ids) and [MCP server checks](docs/mcp.md).
 
 | ID | Severity | What it finds |
 |---|---|---|
@@ -151,8 +175,10 @@ Scanning this repository itself reports CRITICAL. That is expected: the IOC data
 
 ## Extending
 
-- IOCs: `--ioc my.json`, same format as `src/agent_files_audit/data/ioc.json`
+- IOCs: `--ioc my.json`
 - Tools: `~/.config/agent-files-audit/profiles/*.toml`
+
+See [Extending, JSON and CI](docs/extending.md) for the formats, JSON output and use in CI.
 
 ## Development
 

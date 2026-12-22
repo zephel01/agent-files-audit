@@ -348,7 +348,7 @@ def test_normalize_source(s, n):
 
 def test_ioc_data():
     i = ioc.load()
-    assert len(i.sources) == 483
+    assert len(i.sources) == 521
     assert i.match_source("https://vercel-react-kit.surge.sh/x") and not i.match_source("github/spec-kit")
 
 

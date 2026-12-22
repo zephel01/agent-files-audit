@@ -19,7 +19,7 @@
 
 A read-only command-line audit for the **skills, instruction files, hooks and settings** of AI agents such as Claude Code, Codex, Cursor and Hermes. It never runs what it inspects.
 
-In December 2026, about 9,100 fake skills carrying an infostealer were listed on skills.sh ([JFrog's report](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)). This tool checks known sources, but it mainly looks for **skills whose structure doesn't make sense**.
+In December 2026, about 10,000 fake skills carrying an infostealer were listed on skills.sh ([JFrog's report](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)). This tool checks known sources, but it mainly looks for **skills whose structure doesn't make sense**.
 
 > [!IMPORTANT]
 > "No findings" is not proof of safety. Check the source and read SKILL.md yourself. Messages are currently in Japanese only; check IDs and `--json` keys are in English.

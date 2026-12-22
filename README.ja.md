@@ -19,7 +19,7 @@
 
 AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**スキル、指示ファイル、フック、設定**を、実行せずに検査するコマンドラインツールです。
 
-2026年12月、スキル配布サイト skills.sh に、情報を盗む偽スキルが約9,100件並びました（[JFrog の報告](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)）。既知の名前だけでなく、**スキルの形の不自然さ**から見つけることを狙っています。
+2026年12月、スキル配布サイト skills.sh に、情報を盗む偽スキルが約1万件並びました（[JFrog の報告](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)）。既知の名前だけでなく、**スキルの形の不自然さ**から見つけることを狙っています。
 
 > [!IMPORTANT]
 > 「検出なし」は安全の保証ではありません。配布元と SKILL.md は、自分の目で確かめてください。

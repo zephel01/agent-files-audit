@@ -25,7 +25,6 @@ Severity is a guide; a CRITICAL can still be a false positive. While checking, d
 | `code.bundle` | Is it identical to the publisher's release? |
 | `mcp.present`, `hook.present` | Do you recognize the commands? |
 | `skill.allowed_tools` | Does the skill need every shell command allowed? |
-| `cmd.sh.pipe` | Is it only an installation hint in a message? |
 | `coverage.partial` | Which files were not inspected? `-v` lists them all |
 
 ### Before sharing results
@@ -106,6 +105,11 @@ The same patterns are used in several places, and the start of the ID shows wher
 | `unix.rc_append` | WARN | Appends to a shell startup file |
 | `secret.path` | WARN | Touches credential files |
 | `agent.bypass` | WARN | Turns off the agent's confirmation prompts |
+
+Inside scripts, these are lowered to INFO. Hooks and commands that start MCP servers are never lowered.
+
+- `cmd.secret.path`: the file name only appears in an exclusion list or in prose. It stays WARN if code that reads files is nearby, or if a list of names and network access are in the same file
+- `cmd.sh.pipe`: a message that only suggests the official install command of uv, Bun, Deno, Rust, Docker or Claude Code
 
 ### Other
 

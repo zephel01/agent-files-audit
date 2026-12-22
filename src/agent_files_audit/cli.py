@@ -44,7 +44,7 @@ def audit_found(a: Auditor, found: dict[str, list[Path]], base: Path | None, for
             if kind == "hooks" and p.name == "hooks.json":
                 a.hooks(a._parse(p), p, base, foreign)
             else:
-                a.loose(kind, p if p.is_dir() else p.parent, [p])
+                a.loose(kind, p if p.is_dir() else p.parent, [p], follow_top=not foreign)
     for p in found.get("settings", []):
         a.settings(p, base, foreign)
     for p in found.get("mcp", []):

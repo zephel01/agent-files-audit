@@ -160,7 +160,7 @@ The main ones. See [all check IDs](docs/checks.md#check-ids) and [MCP server che
 | `instr.invisible`<br>`instr.comment`<br>`instr.hide` | CRITICAL<br>to INFO | Invisible text, instructions in comments, text that hides things from the user |
 | `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | Unprompted shell access, hooks inside a skill |
 | `hook.*` | CRITICAL<br>to INFO | Commands that run automatically, and the scripts they call |
-| `mcp.*` | CRITICAL<br>to INFO | Commands that start MCP servers, including `headersHelper` and the scripts they call. Also `http://` servers, `trust = true` and packages without a fixed version (INFO). Arguments, environment variables and URL paths are never printed |
+| `mcp.*` | CRITICAL<br>to INFO | Commands that start MCP servers, including `headersHelper` and the scripts they call. Also `http://` servers, endpoints that are hard to identify, `trust = true` and packages without a fixed version (INFO). Arguments, environment variables and URL paths are never printed |
 | `ioc.package` | CRITICAL | MCP servers started from known malicious npm / PyPI packages |
 | `settings.autoapprove` | WARN | Settings that let the agent run commands without asking |
 | `cmd.*` | CRITICAL<br>to INFO | Reverse shells, encoded PowerShell and similar. Encoded PowerShell is decoded and shown, and is WARN if nothing risky is found. One step lower inside documents |

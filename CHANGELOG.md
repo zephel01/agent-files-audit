@@ -4,8 +4,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-23
+
 ### Added
+- `mcp.endpoint`: MCP servers at a public IP address or a temporary address such as ngrok. Endpoints passed to `mcp-remote` and `supergateway` are checked too.
+- Seven malicious hosts used by known malicious MCP packages.
 - Documentation in English and Japanese: reading results and all check IDs, MCP server checks, and extending the tool, JSON output and CI. A test keeps the ID list complete.
+
+### Fixed
+- Commands, agents and rules placed as symlinks in your own tool folders were not inspected. Links inside a repository given to `scan` are still not followed.
+- Known malicious hosts no longer match part of a longer name.
+
+### Changed
+- In scripts, credential file names that only appear in exclusion lists or prose, and hints that suggest a well-known install command, are INFO instead of WARN.
+- Uninspected WebAssembly and Python bytecode files are named as such.
+- Faster on large bundles: network calls are searched only in files that also run strings as code.
 
 ## [0.1.3] - 2026-12-22
 
@@ -52,7 +65,8 @@ First run on a real Mac reported five CRITICAL findings. Four were confirmed as 
 - Checks for hidden code, fake or bundled packages, auto-run instructions, load-time commands, invisible text, broad `allowed-tools`, hooks, auto-approve settings, skill sources and Windows traces.
 - IOCs for LeaderboardCoup: 521 sources from JFrog's public CSVs (as of 2026-12-22).
 
-[Unreleased]: https://github.com/zephel01/agent-files-audit/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/zephel01/agent-files-audit/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/zephel01/agent-files-audit/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/zephel01/agent-files-audit/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/zephel01/agent-files-audit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/zephel01/agent-files-audit/compare/v0.1.0...v0.1.1

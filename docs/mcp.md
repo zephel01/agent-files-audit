@@ -32,8 +32,11 @@ MCP settings can hold commands that an agent runs automatically. This tool only 
 | `mcp.present` | WARN | The repository has MCP settings with a start command (`scan` only) |
 | `mcp.trust` | WARN | Gemini CLI's `trust: true`, which runs tools without asking |
 | `mcp.http` | WARN / INFO | Unencrypted connection. INFO for private addresses; your own machine is ignored |
+| `mcp.endpoint` | WARN | An endpoint whose owner is hard to identify: a public IP address, or a temporary address such as ngrok or trycloudflare.com |
 | `mcp.unpinned` | INFO | A package without a fixed version |
 | `mcp.list` | INFO | List of servers |
+
+For `mcp-remote` and `supergateway`, the endpoint given as an argument is checked too. We found no public list of malicious MCP endpoints, so the check looks at the shape of the address. Confirmed malicious hosts are found by `ioc.domain`.
 
 `headersHelper` is a command that Claude Code runs in a shell on every connection. Remote servers can have one even without a start command.
 

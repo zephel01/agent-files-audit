@@ -18,7 +18,7 @@
 
 ---
 
-AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**スキル、指示ファイル、フック、設定**を、実行せずに検査するコマンドラインツールです。
+AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**スキル、指示ファイル、フック、設定、MCP サーバー**を、実行せずに検査するコマンドラインツールです。
 
 2026年12月、スキル配布サイト skills.sh に、情報を盗む偽スキルが約1万件並びました（[JFrog の報告](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/)）。既知の名前だけでなく、**スキルの形の不自然さ**から見つけることを狙っています。
 
@@ -31,6 +31,7 @@ AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**ス�
 - [しくみ](#しくみ)
 - [入れ方](#入れ方)
 - [使い方](#使い方)
+- [結果が出たら](#結果が出たら)
 - [出力例](#出力例)
 - [対応しているツール](#対応しているツール)
 - [検査の内容](#検査の内容)
@@ -38,6 +39,8 @@ AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**ス�
 - [定義の追加](#定義の追加)
 - [開発](#開発)
 - [ライセンス](#ライセンス)
+
+詳しい資料：[結果の見方と検査 ID](docs/checks.ja.md) · [MCP サーバーの検査](docs/mcp.ja.md) · [定義の追加、JSON、CI](docs/extending.ja.md)
 
 ## 特徴
 
@@ -53,7 +56,7 @@ flowchart LR
     A["~/.claude<br/>~/.agents<br/>~/.codex …"] -->|"host"| C(["探す"])
     B["入れる前の<br/>リポジトリ"] -->|"scan"| C
     C --> D["スキルの構造<br/>隠しコード<br/>偽パッケージ"]
-    C --> E["指示ファイル<br/>フック<br/>設定"]
+    C --> E["指示ファイル<br/>フック<br/>設定・MCP"]
     C --> F["配布元<br/>ハッシュ<br/>痕跡"]
     D --> G["検出なし<br/>要確認<br/>危険"]
     E --> G
@@ -68,6 +71,15 @@ pipx install git+https://github.com/zephel01/agent-files-audit
 
 agent-files-audit --version
 ```
+
+更新と削除：
+
+```bash
+pipx install --force git+https://github.com/zephel01/agent-files-audit   # 最新版にする
+pipx uninstall agent-files-audit
+```
+
+`pipx needs uv>=...` と出たら、uv を更新するか `--backend pip` を付けてください。既知の悪性の一覧も、ツールの更新で新しくなります。
 
 入れずに試す場合：
 
@@ -95,6 +107,16 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | 危険（CRITICAL） | 2 |
 | エラー | 3 |
 
+大きなプラグインがいくつもあると、`host` は数分かかることがあります。
+
+## 結果が出たら
+
+- **危険（CRITICAL）**：入れる前なら入れない。入っているなら、使うのを止めて中身を確かめます。誤検知もありえます。
+- **要確認（WARN）**：正規のものでも出ます。表示された場所を開き、配布元と用途を確かめます。
+- **`host.trace`・`ioc.decoy`**：すでに感染した可能性が高い状態です。ネットワークから切り離し、別の安全な端末でパスワードを変更します。
+
+確かめるときに、対象のスクリプトを動かさないでください。ID ごとの対処は[結果の見方と検査 ID](docs/checks.ja.md)にあります。
+
 ## 出力例
 
 <p align="center">
@@ -111,13 +133,13 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 |---|---|
 | 共通（`~/.agents`） | AGENTS.md、`npx skills` の記録 |
 | Claude Code | CLAUDE.md、agents、commands、hooks、プラグイン、settings、MCP サーバー |
-| Codex CLI | AGENTS.md、prompts、hooks、プラグイン、config.toml |
+| Codex CLI | AGENTS.md、prompts、hooks、プラグイン、config.toml、MCP サーバー |
 | Cursor | rules、commands、hooks、MCP サーバー |
 | Hermes Agent | SOUL.md、hooks、配布元の記録 |
 | OpenClaw | AGENTS.md、SOUL.md、hooks |
-| Gemini CLI / Antigravity | GEMINI.md、commands、extensions |
+| Gemini CLI / Antigravity | GEMINI.md、commands、extensions、settings、MCP サーバー |
 | Grok | GROK.md、プラグイン |
-| opencode | AGENTS.md、agent、command、プラグイン、opencode.json |
+| opencode | AGENTS.md、agent、command、プラグイン、opencode.json、MCP サーバー |
 | Claude デスクトップアプリ | MCP サーバー |
 | VS Code / GitHub Copilot | MCP サーバー、リポジトリの tasks.json |
 | そのほか（Qwen・Kiro・Windsurf など） | ―（スキルだけ。Windsurf は MCP サーバーも） |
@@ -125,6 +147,8 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 置き場所は公式ドキュメントと `npx skills` の対応一覧などから集めたもので、全部を実機で確かめたわけではありません。`agent-files-audit list -v` で確認し、違っていれば下の方法で直せます。
 
 ## 検査の内容
+
+主なものです。全部の ID は[検査 ID の一覧](docs/checks.ja.md#検査-id)、MCP は[MCP サーバーの検査](docs/mcp.ja.md)にあります。
 
 | ID | 重さ | 内容 |
 |---|---|---|
@@ -163,8 +187,10 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 
 ## 定義の追加
 
-- IOC：`--ioc my.json`（形式は `src/agent_files_audit/data/ioc.json` と同じ）
+- IOC：`--ioc my.json`
 - ツール：`~/.config/agent-files-audit/profiles/*.toml`
+
+書き方と、JSON 出力や CI での使い方は[定義の追加、JSON、CI](docs/extending.ja.md)にあります。
 
 ## 開発
 

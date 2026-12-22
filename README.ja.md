@@ -1,5 +1,7 @@
 # agent-files-audit
 
+[![ci](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml)
+
 [English](README.md) · **日本語**
 
 AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**スキル、指示ファイル、フック、設定**を、実行せずに検査するコマンドラインツールです。
@@ -68,6 +70,7 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 - 高度な難読化、実行時にだけ組み立てられるコード
 - 文章の意味だけで危険な指示を見分けること
 - MCP サーバーの検査（一覧の表示だけ）
+- このリポジトリ自身を「検出なし」にすること。IOC の定義とテストに検出対象の文字列が入っているため、`scan .` は「危険」になります
 - 感染していないことの証明。Windows の痕跡は、既知のファイル名だけを見ています
 
 ## 追加の定義

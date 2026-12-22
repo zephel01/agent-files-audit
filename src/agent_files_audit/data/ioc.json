@@ -492,7 +492,7 @@
   },
   {
    "name": "LeaderboardCoup と同じ手口（JFrog の一覧に未掲載）",
-   "reference": "2026-12-22 16:46 JST に skills.sh の Hot で確認",
+   "reference": "2026-12-22 16:46 JST に skills.sh の Hot とリポジトリの中身を確認。17:45 JST には GitHub から取得できなくなっていた（404）",
    "credit": "zephel01",
    "sources": [
     "betty4631/ai-agents-mcp-kit",

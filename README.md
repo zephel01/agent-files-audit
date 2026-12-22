@@ -1,5 +1,7 @@
 # agent-files-audit
 
+[![ci](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml)
+
 **English** · [日本語](README.ja.md)
 
 A read-only command-line audit for the **skills, instruction files, hooks and settings** of AI agents such as Claude Code, Codex, Cursor and Hermes. It never runs what it inspects.
@@ -58,6 +60,8 @@ Exit codes: `0` no findings, `1` WARN or partly uninspected, `2` CRITICAL, `3` e
 ## Limits
 
 It does not look inside archives, files over 5 MB or unknown binaries. It can miss heavy obfuscation, code assembled only at run time, and instructions that are dangerous only in meaning. MCP servers are listed but not checked. Windows traces cover known file names only, so a clean result does not prove that a machine is uninfected.
+
+Scanning this repository itself reports CRITICAL. That is expected: the IOC data and the tests contain the strings the tool looks for.
 
 ## Extending
 

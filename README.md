@@ -141,7 +141,7 @@ Locations come from sources such as official docs and the `npx skills` agent lis
 
 ## Limits
 
-It does not look inside archives, files over 5 MB or unknown binaries. It can miss heavy obfuscation, code assembled only at run time, and instructions that are dangerous only in meaning. MCP servers are listed but not checked. Windows traces cover known file names only, so a clean result does not prove that a machine is uninfected.
+It does not look inside archives, files over 20 MB or unknown binaries. Text files over 5 MB are inspected up to 100 MB in total per run; anything beyond that is reported as uninspected. It can miss heavy obfuscation, code assembled only at run time, and instructions that are dangerous only in meaning. MCP servers are listed but not checked. Windows traces cover known file names only, so a clean result does not prove that a machine is uninfected.
 
 Scanning this repository itself reports CRITICAL. That is expected: the IOC data and the tests contain the strings the tool looks for.
 

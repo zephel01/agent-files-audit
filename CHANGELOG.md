@@ -4,6 +4,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
+### Fixed
+- Hidden code could be downgraded from CRITICAL to WARN by padding a file past 5 MB. Files up to 20 MB are now inspected.
+- Known-bad hashes never matched files over 5 MB, because only the first 5 MB were hashed or the file was skipped. The whole file is now hashed, including files too large to inspect (up to 4 GB in total per run).
+
+### Changed
+- Text files over 5 MB are inspected up to 100 MB in total per run. The rest is reported as uninspected.
+- Speed tests compare CPU time at two input sizes instead of elapsed time, so a busy CI runner no longer makes them fail.
+
 ## [0.1.1] - 2026-12-22
 
 First run on a real Mac reported five CRITICAL findings. Four were confirmed as false positives; the fifth (large bundles shipped with Codex) was not verified.
@@ -28,6 +38,7 @@ First run on a real Mac reported five CRITICAL findings. Four were confirmed as 
 - Checks for hidden code, fake or bundled packages, auto-run instructions, load-time commands, invisible text, broad `allowed-tools`, hooks, auto-approve settings, skill sources and Windows traces.
 - IOCs for LeaderboardCoup: 521 sources from JFrog's public CSVs (as of 2026-12-22).
 
-[Unreleased]: https://github.com/zephel01/agent-files-audit/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/zephel01/agent-files-audit/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/zephel01/agent-files-audit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/zephel01/agent-files-audit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zephel01/agent-files-audit/releases/tag/v0.1.0

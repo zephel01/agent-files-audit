@@ -1,7 +1,6 @@
 """検査の本体。すべて読み取りのみ。"""
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -92,7 +91,7 @@ class Auditor:
 
     def _known(self, blobs: list[files.Blob], u: Unit, rel) -> None:
         for b in blobs:
-            h = hashlib.sha256(b.data).hexdigest()
+            h = b.sha256
             if h in self.ioc.file_sha256:
                 self.rep.add("CRITICAL", "ioc.hash", f"既知の悪性ファイルです: {self.ioc.file_sha256[h]}", "", [rel(b.path)], u.root)
             if h in self.ioc.decoy_sha256:

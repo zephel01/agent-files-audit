@@ -1,6 +1,7 @@
 """信用できないファイルを、実行せず・止まらずに読むための部品。"""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import stat
@@ -11,7 +12,11 @@ from .report import Coverage
 
 _LONG_ASCII = re.compile(rb"[A-Za-z0-9+/=_-]{1000,}")
 
-MAX_FILE = 5 * 1024 * 1024
+_MB = 1024 * 1024
+MAX_FILE = 20 * _MB        # 中身を調べる大きさの上限
+LARGE_FILE = 5 * _MB       # これを超えるテキストは、1回の検査で調べる合計を MAX_LARGE_TOTAL までに抑える（1MB あたり 1〜2 秒かかる）
+MAX_LARGE_TOTAL = 100 * _MB
+MAX_HASH_TOTAL = 4096 * _MB     # MAX_FILE を超えるファイルのハッシュ計算に、1回の検査で読む合計の上限
 MAX_FILES = 20000          # 1か所で読むファイル数の上限（超えた分は「検査できず」に数える）
 
 DATA_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".bmp", ".tiff", ".ttf", ".otf", ".woff", ".woff2",
@@ -27,15 +32,25 @@ _OFFICE_EXTS = {".docx", ".xlsx", ".pptx", ".dotx", ".potx", ".xltx"}
 @dataclass
 class Blob:
     path: Path
-    data: bytes = b""
+    sha256: str = ""             # ファイル全体のハッシュ。計算できなかったときは空
     text: str | None = None      # None ならテキストではない
-    kind: str = "text"           # text / data / exec / archive / binary
+    kind: str = "text"           # text / data / exec / archive / binary / large
     label: str = ""
 
 
 def _is_ds_store(path: Path, data: bytes) -> bool:
     """macOS の Finder が作る .DS_Store。名前だけでは信用せず、中身の先頭と、長い文字列がないことも確かめる。"""
     return path.name == ".DS_Store" and data.startswith(b"\0\0\0\x01Bud1") and not _LONG_ASCII.search(data)
+
+
+def _hash_rest(f, h, cov: Coverage) -> bool:
+    """読み残しをハッシュに足す。中身のない巨大なファイルなどで止まらないよう、合計が上限に達したらやめる。"""
+    while chunk := f.read(_MB):
+        cov.hash_left -= len(chunk)
+        if cov.hash_left < 0:
+            return False
+        h.update(chunk)
+    return True
 
 
 def read(path: Path, cov: Coverage) -> Blob | None:
@@ -47,6 +62,8 @@ def read(path: Path, cov: Coverage) -> Blob | None:
             return None
         with open(path, "rb") as f:
             data = f.read(MAX_FILE + 1)
+            h = hashlib.sha256(data)
+            digest = h.hexdigest() if len(data) <= MAX_FILE or _hash_rest(f, h, cov) else ""
     except OSError as e:
         cov.skip(path, f"読めない（{e.__class__.__name__}）")
         return None
@@ -55,34 +72,42 @@ def read(path: Path, cov: Coverage) -> Blob | None:
         # "MZ" で始まるだけの文章を実行ファイルと呼ばない
         if head.startswith(magic) and b"\0" in data[:512]:
             cov.inspected += 1
-            return Blob(path, data, None, "exec", label)
+            if not digest:
+                cov.skip(path, "大きすぎるため、既知の悪性ファイルとの照合をしていない")
+            return Blob(path, digest, None, "exec", label)
     ext = path.suffix.lower()
     if len(data) > MAX_FILE:
-        cov.skip(path, f"{MAX_FILE // 1024 // 1024}MB を超える")
-        return None
+        cov.skip(path, f"{MAX_FILE // _MB}MB を超える" + ("" if digest else "（既知の悪性ファイルとの照合もしていない）"))
+        return Blob(path, digest, None, "large")
     for magic, label in _ARCHIVE_MAGIC:
         if head.startswith(magic):
             if ext in _OFFICE_EXTS:
                 cov.data_files += 1
-                return Blob(path, data, None, "data")
+                return Blob(path, digest, None, "data")
             cov.skip(path, f"圧縮ファイル（{label}）の中は見ていない")
-            return Blob(path, data, None, "archive", label)
-    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+            return Blob(path, digest, None, "archive", label)
+    utf16 = data.startswith((b"\xff\xfe", b"\xfe\xff"))
+    if len(data) > LARGE_FILE and (utf16 or b"\0" not in data[:8192]):
+        if len(data) > cov.large_left:
+            cov.skip(path, f"{LARGE_FILE // _MB}MB を超えるファイルの合計が {MAX_LARGE_TOTAL // _MB}MB に達した")
+            return Blob(path, digest, None, "large")
+        cov.large_left -= len(data)
+    if utf16:
         text = data.decode("utf-16", errors="replace")
     elif b"\0" in data[:8192]:
         if _is_ds_store(path, data):
             cov.data_files += 1
-            return Blob(path, data, None, "data")
+            return Blob(path, digest, None, "data")
         if ext in DATA_EXTS:
             cov.data_files += 1
-            return Blob(path, data, None, "data")
+            return Blob(path, digest, None, "data")
         cov.skip(path, "バイナリ（種類を判別できない）")
-        return Blob(path, data, None, "binary")
+        return Blob(path, digest, None, "binary")
     else:
         text = data.decode("utf-8", errors="replace")
     # 拡張子が画像でも、中身がテキストなら検査する（.png という名前のスクリプトを見逃さない）
     cov.inspected += 1
-    return Blob(path, data, text, "text")
+    return Blob(path, digest, text, "text")
 
 
 def real(p: Path) -> Path:

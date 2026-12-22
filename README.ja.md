@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml"><img src="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/zephel01/agent-files-audit/releases/latest"><img src="https://img.shields.io/github/v/release/zephel01/agent-files-audit?color=2563eb" alt="Release"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-34d399" alt="macOS | Linux | Windows">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/dependencies-zero-22d3ee" alt="依存ゼロ">

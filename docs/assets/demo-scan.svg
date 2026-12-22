@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 406" width="850" height="406" role="img" aria-label="$ agent-files-audit scan ./review">
+<rect width="100%" height="100%" rx="10" fill="#0b1220" stroke="#1e293b"/>
+<circle cx="22" cy="20" r="6" fill="#ef4444"/><circle cx="42" cy="20" r="6" fill="#f59e0b"/><circle cx="62" cy="20" r="6" fill="#22c55e"/>
+<g font-family="'JetBrains Mono','SFMono-Regular',Menlo,Consolas,'Noto Sans Mono CJK JP','Hiragino Sans',monospace" font-size="14" xml:space="preserve">
+<text x="22" y="52" fill="#94a3b8">$ agent-files-audit scan ./review</text>
+<text x="22" y="73" fill="#a5f3fc">== agent-files-audit scan: review</text>
+<text x="22" y="94"><tspan fill="#f87171" font-weight="700">[CRITICAL]</tspan><tspan fill="#e2e8f0"> 隠しコードを展開して動かす処理があります</tspan></text>
+<text x="22" y="115" fill="#94a3b8">    場所: review</text>
+<text x="22" y="136" fill="#94a3b8">    長い文字列を展開して、コードとして動かす形になっています。中身は外から読めません。</text>
+<text x="22" y="157" fill="#94a3b8">    - node_modules/@tsconfig/strictest/index.js  [長い文字列 4200 文字 / 展開: &#x27;base64&#x27;, inflat…</text>
+<text x="22" y="178"><tspan fill="#f87171" font-weight="700">[CRITICAL]</tspan><tspan fill="#e2e8f0"> 本物にはないコードが入った偽のパッケージです</tspan></text>
+<text x="22" y="199" fill="#94a3b8">    場所: review</text>
+<text x="22" y="220" fill="#94a3b8">    @tsconfig/* は設定の JSON だけを配るパッケージで、プログラムは入っていません。</text>
+<text x="22" y="241" fill="#94a3b8">    - node_modules/@tsconfig/strictest/index.js</text>
+<text x="22" y="262"><tspan fill="#fbbf24" font-weight="700">[WARN]</tspan><tspan fill="#e2e8f0"> allowed-tools で、どのシェルコマンドも確認なしにしています</tspan></text>
+<text x="22" y="283" fill="#94a3b8">    場所: review</text>
+<text x="22" y="304" fill="#94a3b8">    - SKILL.md:1  Bash</text>
+<text x="22" y="325" fill="#f87171" font-weight="700">-- 判定: 危険  (CRITICAL 2 / WARN 1 / INFO 1)</text>
+<text x="22" y="346" fill="#94a3b8">   検査したファイル 3 / 画像などの対象外 0 / 検査できず 0</text>
+<text x="22" y="367" fill="#94a3b8">   ※ 「検出なし」は安全の保証ではありません。配布元と SKILL.md は自分の目で確かめてください。</text>
+</g></svg>

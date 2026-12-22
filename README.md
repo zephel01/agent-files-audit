@@ -1,8 +1,21 @@
-# agent-files-audit
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="agent-files-audit — Check AI agent skills, hooks and settings without running them" width="100%">
+</p>
 
-[![ci](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml"><img src="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/zephel01/agent-files-audit/releases"><img src="https://img.shields.io/github/v/release/zephel01/agent-files-audit?include_prereleases&sort=semver&color=34d399" alt="Release"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/dependencies-zero-22d3ee" alt="Zero dependencies">
+  <img src="https://img.shields.io/badge/mode-read--only-a78bfa" alt="Read-only">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-fbbf24" alt="MIT License"></a>
+</p>
 
-**English** · [日本語](README.ja.md)
+<p align="center">
+  <b>English</b> · <a href="README.ja.md">日本語</a>
+</p>
+
+---
 
 A read-only command-line audit for the **skills, instruction files, hooks and settings** of AI agents such as Claude Code, Codex, Cursor and Hermes. It never runs what it inspects.
 
@@ -11,29 +24,94 @@ In December 2026, about 9,100 fake skills carrying an infostealer were listed on
 > [!IMPORTANT]
 > "No findings" is not proof of safety. Check the source and read SKILL.md yourself. Messages are currently in Japanese only; check IDs and `--json` keys are in English.
 
-## Features
+## Contents
+
+- [Highlights](#highlights)
+- [How it works](#how-it-works)
+- [Install](#install)
+- [Quick start](#quick-start)
+- [Example output](#example-output)
+- [Supported tools](#supported-tools)
+- [Checks](#checks)
+- [Limits](#limits)
+- [Extending](#extending)
+- [Development](#development)
+- [License](#license)
+
+## Highlights
 
 - **Finds installed tools by itself**, including symlinked skills, plugin caches and files tracked by Git
 - **Read-only**: no execution, no network access, no writes
 - **Reports what it could not inspect**: archives and oversized files are counted and turn the verdict into WARN
 - **No dependencies**: Python 3.11+ standard library only
 
-## Usage
+## How it works
+
+```mermaid
+flowchart LR
+    A["~/.claude, ~/.agents, ~/.codex, …"] -->|"host"| C{"Discover<br/>symlinks, caches, Git-tracked files"}
+    B["A repository you want to install"] -->|"scan"| C
+    C --> D["Skill structure<br/>hidden code, fake packages"]
+    C --> E["Instructions, hooks, settings"]
+    C --> F["Sources, hashes, traces"]
+    D --> G["Verdict<br/>none / WARN / CRITICAL<br/>+ what was not inspected"]
+    E --> G
+    F --> G
+```
+
+## Install
 
 ```bash
 pipx install git+https://github.com/zephel01/agent-files-audit
+# or: uv tool install git+https://github.com/zephel01/agent-files-audit
 
+agent-files-audit --version
+```
+
+Without installing:
+
+```bash
+git clone https://github.com/zephel01/agent-files-audit && cd agent-files-audit
+PYTHONPATH=src python3 -m agent_files_audit host
+```
+
+## Quick start
+
+```bash
 agent-files-audit list -v                 # tools and skills found
 agent-files-audit host                    # audit everything installed
 agent-files-audit host --projects ~/works # include Git repositories below this folder
 agent-files-audit scan ./review           # audit a repository before installing it
 ```
 
-Without installing: `PYTHONPATH=src python3 -m agent_files_audit host`
-
 `-v` shows INFO findings and all evidence. `--json` prints JSON. `host --deep` searches all of LOCALAPPDATA on Windows.
 
 Exit codes: `0` no findings, `1` WARN or partly uninspected, `2` CRITICAL, `3` error.
+
+## Example output
+
+<p align="center">
+  <img src="docs/assets/demo-scan.svg" alt="Result of scanning a harmless dummy shaped like a hidden loader" width="100%">
+</p>
+
+This is a harmless dummy that only copies the shape of a hidden loader.
+
+## Supported tools
+
+| Tool | Skills | Also reads |
+|---|---|---|
+| Shared (`~/.agents`) | ✓ | AGENTS.md, the `npx skills` lock file |
+| Claude Code | ✓ | CLAUDE.md, agents, commands, hooks, plugins, settings, MCP list |
+| Codex CLI | ✓ | AGENTS.md, prompts, hooks, plugins, config.toml |
+| Cursor | ✓ | rules, commands, hooks, MCP list |
+| Hermes Agent | ✓ | SOUL.md, hooks, source records |
+| OpenClaw | ✓ | AGENTS.md, SOUL.md, hooks |
+| Gemini CLI / Antigravity | ✓ | GEMINI.md, commands, extensions |
+| Grok | ✓ | GROK.md, plugins |
+| opencode | ✓ | AGENTS.md, agent, command, plugins, opencode.json |
+| Others (Qwen, Kiro, Windsurf, …) | ✓ | Skill folders only |
+
+Locations come from sources such as official docs and the `npx skills` agent list, and not all of them were verified on a real machine. Check with `agent-files-audit list -v` and correct them as described below.
 
 ## Checks
 
@@ -77,4 +155,8 @@ python -m pytest
 
 Tests use no malware samples. Discovery is based on [relic-backup](https://github.com/zephel01/relic-backup); output and some patterns come from [hf-model-audit](https://github.com/zephel01/hf-model-audit). The LeaderboardCoup source list is public data from JFrog Security Research.
 
-MIT License
+Changes: [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+[MIT](LICENSE)

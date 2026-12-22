@@ -1,8 +1,21 @@
-# agent-files-audit
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="agent-files-audit — Check AI agent skills, hooks and settings without running them" width="100%">
+</p>
 
-[![ci](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml"><img src="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/zephel01/agent-files-audit/releases"><img src="https://img.shields.io/github/v/release/zephel01/agent-files-audit?include_prereleases&sort=semver&color=34d399" alt="Release"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
+  <img src="https://img.shields.io/badge/dependencies-zero-22d3ee" alt="依存ゼロ">
+  <img src="https://img.shields.io/badge/mode-read--only-a78bfa" alt="読み取り専用">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-fbbf24" alt="MIT License"></a>
+</p>
 
-[English](README.md) · **日本語**
+<p align="center">
+  <a href="README.md">English</a> · <b>日本語</b>
+</p>
+
+---
 
 AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**スキル、指示ファイル、フック、設定**を、実行せずに検査するコマンドラインツールです。
 
@@ -11,6 +24,20 @@ AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**ス�
 > [!IMPORTANT]
 > 「検出なし」は安全の保証ではありません。配布元と SKILL.md は、自分の目で確かめてください。
 
+## 目次
+
+- [特徴](#特徴)
+- [しくみ](#しくみ)
+- [入れ方](#入れ方)
+- [使い方](#使い方)
+- [出力例](#出力例)
+- [対応しているツール](#対応しているツール)
+- [検査の内容](#検査の内容)
+- [できないこと](#できないこと)
+- [定義の追加](#定義の追加)
+- [開発](#開発)
+- [ライセンス](#ライセンス)
+
 ## 特徴
 
 - **入っているツールを自動で見つける**：リンクで入ったスキル、プラグインのキャッシュ、Git 管理下のファイルも見ます
@@ -18,18 +45,44 @@ AI エージェント（Claude Code・Codex・Cursor・Hermes など）の**ス�
 - **見ていないものを隠さない**：圧縮ファイルや大きすぎるファイルは「検査できず」に数え、判定を「要確認」にします
 - **依存なし**：Python 3.11 以上の標準ライブラリだけで動きます
 
-## 使い方
+## しくみ
+
+```mermaid
+flowchart LR
+    A["~/.claude, ~/.agents, ~/.codex, …"] -->|"host"| C{"探す<br/>リンク・キャッシュ・Git 管理下も"}
+    B["入れる前のリポジトリ"] -->|"scan"| C
+    C --> D["スキルの構造<br/>隠しコード・偽パッケージ"]
+    C --> E["指示・フック・設定"]
+    C --> F["配布元・ハッシュ・痕跡"]
+    D --> G["判定<br/>検出なし / 要確認 / 危険<br/>＋ 検査できなかった件数"]
+    E --> G
+    F --> G
+```
+
+## 入れ方
 
 ```bash
 pipx install git+https://github.com/zephel01/agent-files-audit
+# または: uv tool install git+https://github.com/zephel01/agent-files-audit
 
+agent-files-audit --version
+```
+
+入れずに試す場合：
+
+```bash
+git clone https://github.com/zephel01/agent-files-audit && cd agent-files-audit
+PYTHONPATH=src python3 -m agent_files_audit host
+```
+
+## 使い方
+
+```bash
 agent-files-audit list -v                 # 見つけたツールとスキル
 agent-files-audit host                    # 端末に入っているものを全部検査
 agent-files-audit host --projects ~/works # この下の Git リポジトリも見る
 agent-files-audit scan ./review           # 入れる前のリポジトリを検査
 ```
-
-インストールしない場合は、このフォルダで `PYTHONPATH=src python3 -m agent_files_audit host` を実行します。
 
 `-v` で INFO と根拠の全件、`--json` で JSON を出します。`host --deep` は Windows の LOCALAPPDATA 全体から痕跡を探します。
 
@@ -39,6 +92,31 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | 要確認（WARN、または検査できないものがある） | 1 |
 | 危険（CRITICAL） | 2 |
 | エラー | 3 |
+
+## 出力例
+
+<p align="center">
+  <img src="docs/assets/demo-scan.svg" alt="隠しコードを入れた無害なダミーを検査した結果" width="100%">
+</p>
+
+隠しコードの形だけをまねた、無害なダミーを検査したものです。
+
+## 対応しているツール
+
+| ツール | スキル | そのほか |
+|---|---|---|
+| 共通（`~/.agents`） | ✓ | AGENTS.md、`npx skills` の記録 |
+| Claude Code | ✓ | CLAUDE.md、agents、commands、hooks、プラグイン、settings、MCP の一覧 |
+| Codex CLI | ✓ | AGENTS.md、prompts、hooks、プラグイン、config.toml |
+| Cursor | ✓ | rules、commands、hooks、MCP の一覧 |
+| Hermes Agent | ✓ | SOUL.md、hooks、配布元の記録 |
+| OpenClaw | ✓ | AGENTS.md、SOUL.md、hooks |
+| Gemini CLI / Antigravity | ✓ | GEMINI.md、commands、extensions |
+| Grok | ✓ | GROK.md、プラグイン |
+| opencode | ✓ | AGENTS.md、agent、command、プラグイン、opencode.json |
+| そのほか（Qwen・Kiro・Windsurf など） | ✓ | スキルの置き場所だけ |
+
+置き場所は公式ドキュメントと `npx skills` の対応一覧などから集めたもので、全部を実機で確かめたわけではありません。`agent-files-audit list -v` で確認し、違っていれば下の方法で直せます。
 
 ## 検査の内容
 
@@ -73,7 +151,7 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 - このリポジトリ自身を「検出なし」にすること。IOC の定義とテストに検出対象の文字列が入っているため、`scan .` は「危険」になります
 - 感染していないことの証明。Windows の痕跡は、既知のファイル名だけを見ています
 
-## 追加の定義
+## 定義の追加
 
 - IOC：`--ioc my.json`（形式は `src/agent_files_audit/data/ioc.json` と同じ）
 - ツール：`~/.config/agent-files-audit/profiles/*.toml`
@@ -89,4 +167,8 @@ python -m pytest
 
 ツールの探し方は [relic-backup](https://github.com/zephel01/relic-backup)、出力と危険パターンの一部は [hf-model-audit](https://github.com/zephel01/hf-model-audit) を元にしています。LeaderboardCoup の配布元一覧は JFrog Security Research の公開データです。
 
-MIT License
+変更履歴: [CHANGELOG.md](CHANGELOG.md)
+
+## ライセンス
+
+[MIT](LICENSE)

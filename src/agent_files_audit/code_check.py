@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 
 BLOB_MIN = 200
+SPLIT_BLOB_MIN = 1000      # 別のファイルに分かれている場合は、偶然の一致を避けるため長いものだけを見る
 _JOIN = re.compile(r"""(['"`])\s*(?:\+|,|\\?\r?\n)\s*(['"`])""")
 _BLOB = re.compile(r"(?:[A-Za-z0-9+/_-]{%d,}={0,2}|(?:\\x[0-9a-fA-F]{2}){%d,}|(?:0x[0-9a-fA-F]{1,2}\s*,\s*){%d,})"
                    % (BLOB_MIN, BLOB_MIN // 4, BLOB_MIN // 4))
@@ -29,7 +30,7 @@ _FETCH = re.compile(
     r"\bfetch\s*\(|\bhttps?\.(?:get|request)\s*\(|\baxios\b|XMLHttpRequest|\burlopen\s*\(|\brequests\.(?:get|post)\s*\("
     r"|\burllib\.request|DownloadString|Invoke-(?:WebRequest|RestMethod)|\b(?:iwr|irm)\s", re.I)
 _PACKED = re.compile(r"inflate|gunzip|unzip|brotli|Decompress|decompress|Decipher|marshal|pako", re.I)
-_COMMENT_LINE = re.compile(r"^\s*(?://|#(?!!)|\*|--\s)")
+_COMMENT_LINE = re.compile(r"\s*(?://|#(?!!)|\*|--\s)")
 
 
 def normalize(text: str) -> str:
@@ -80,10 +81,11 @@ class Pattern:
     severity: str
     rx: re.Pattern
     desc: str
+    before: re.Pattern | None = None     # 同じ行の、一致した所より前に必要なもの
 
 
-def _p(i: str, sev: str, rx: str, desc: str) -> Pattern:
-    return Pattern(i, sev, re.compile(rx, re.I), desc)
+def _p(i: str, sev: str, rx: str, desc: str, before: str = "") -> Pattern:
+    return Pattern(i, sev, re.compile(rx, re.I), desc, re.compile(before, re.I) if before else None)
 
 
 # hf-model-audit の COMMAND_PATTERNS から。スキルでは普通に出てくるもの（sudo、URL、osascript など）は外した
@@ -98,10 +100,11 @@ COMMANDS: list[Pattern] = [
     _p("sh.revshell", "CRITICAL",
        r"/dev/tcp/[\w.\-]+/\d+|\bnc(at)?\s+(-\w+\s+)*-[ce]\s|\bmkfifo\b[^\n]{0,120}\bnc(at)?\b|\bsocat\b[^\n]{0,80}exec:",
        "リバースシェル（外部からの遠隔操作）"),
-    _p("sh.pipe", "WARN", r"\b(curl|wget)\s+[^|\n]{0,200}\|\s*(sudo\s+)?(ba|z|da)?sh\b", "ダウンロードしてそのままシェルで実行"),
+    _p("sh.pipe", "WARN", r"\|\s*(sudo\s+)?(ba|z|da)?sh\b", "ダウンロードしてそのままシェルで実行",
+       before=r"\b(curl|wget)\s[^|]*$"),
     _p("win.dl_exec", "CRITICAL",
-       r"\b(curl|wget|certutil|bitsadmin|iwr|invoke-webrequest)\b[^\n]{0,250}(>\s*|\s-o\s+|--output\s+|-outfile\s+)['\"]?[\w.:\\/%~$-]*\.(exe|scr|dll|bat|cmd|msi|vbs)\b",
-       "Windows の実行ファイルをダウンロード"),
+       r"(>\s{0,9}|\s-o\s{1,9}|--output\s{1,9}|-outfile\s{1,9})['\"]?[\w.:\\/%~$-]{0,200}\.(exe|scr|dll|bat|cmd|msi|vbs)\b",
+       "Windows の実行ファイルをダウンロード", before=r"\b(curl|wget|certutil|bitsadmin|iwr|invoke-webrequest)\b"),
     _p("win.lolbin", "CRITICAL", r"\b(certutil\s+-urlcache|bitsadmin\s+/transfer|mshta\s+(https?|javascript|vbscript):|regsvr32\s+/s\s+/n)",
        "Windows の標準コマンドの悪用"),
     _p("mac.quarantine", "WARN", r"\bxattr\s+-\w*d\w*\s+com\.apple\.quarantine", "macOS の隔離属性を外す"),
@@ -128,13 +131,22 @@ def scan_commands(text: str, code: bool = False) -> list[Hit]:
     """code=True のときは、コメントだけの行を飛ばす（動かないため）。"""
     out: list[Hit] = []
     for p in COMMANDS:
-        for m in p.rx.finditer(text):
-            s = text.rfind("\n", 0, m.start()) + 1
-            e = text.find("\n", m.end())
-            line = text[s: e if e != -1 else len(text)]
-            if code and _COMMENT_LINE.match(line):
+        pos = 0
+        while m := p.rx.search(text, pos):
+            # 1行が極端に長いファイルでも遅くならないよう、行全体を切り出す前に近くだけを見る
+            near = text[max(0, m.start() - 260): m.start()].rsplit("\n", 1)[-1]
+            if p.before and not p.before.search(near):
+                pos = m.end()
                 continue
-            off = max(0, m.start() - s - 60)
-            out.append(Hit(p, text.count("\n", 0, m.start()) + 1, line[off: off + 180]))
+            s = text.rfind("\n", 0, m.start()) + 1
+            if code and _COMMENT_LINE.match(text, s, m.start() + 1):
+                e = text.find("\n", m.end())
+                if e == -1:
+                    break
+                pos = e
+                continue
+            off = max(s, m.start() - 60)
+            snippet = text[off: off + 180].split("\n", 1)[0]
+            out.append(Hit(p, text.count("\n", 0, m.start()) + 1, snippet))
             break       # 1ファイルにつき、同じ種類は最初の1か所
     return out

@@ -1,19 +1,27 @@
 """スクリプトの検査: 隠しコード（長い文字列を展開して、コードとして動かす）と、危険なコマンド。
 
-個々の部品はどれも正規のコードに出てくる。3つが同じスキルに揃ったときだけ CRITICAL にする。
+個々の部品はどれも正規のコードに出てくる。3つが同じファイルに揃ったときだけ CRITICAL にする。
+大きなまとめファイルでは無関係な部品どうしが揃うため、長い文字列が展開処理に渡っていなければ WARN に下げる。
   1. 長い Base64 / 16進の文字列
   2. それを展開・復号する処理
   3. 文字列をコードとして動かす処理
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 from bisect import bisect_left
 from dataclasses import dataclass, field
 
 BLOB_MIN = 200
+BUNDLE_MIN = 200_000       # これより大きいファイルは、多数の部品をまとめたものとして扱う
+LINK_NEAR = 200
+LINK_BACK = 4000
 SPLIT_BLOB_MIN = 1000      # 別のファイルに分かれている場合は、偶然の一致を避けるため長いものだけを見る
 _JOIN = re.compile(r"""(['"`])\s*(?:\+|,|\\?\r?\n)\s*(['"`])""")
+_JOIN_PLUS = re.compile(r"""(['"`])\s*(?:\+|\\?\r?\n)\s*(['"`])""")       # カンマ以外
+_JOIN_CALL = re.compile(r"""['"`]\s*,?\s*[\])]\s*\.\s*join\b""")
 _BLOB = re.compile(r"(?:[A-Za-z0-9+/_-]{%d,}={0,2}|(?:\\x[0-9a-fA-F]{2}){%d,}|(?:0x[0-9a-fA-F]{1,2}\s*,\s*){%d,})"
                    % (BLOB_MIN, BLOB_MIN // 4, BLOB_MIN // 4))
 _DECODE = re.compile(
@@ -32,18 +40,71 @@ _FETCH = re.compile(
     r"|\burllib\.request|DownloadString|Invoke-(?:WebRequest|RestMethod)|\b(?:iwr|irm)\s", re.I)
 _PACKED = re.compile(r"inflate|gunzip|unzip|brotli|Decompress|decompress|Decipher|marshal|pako", re.I)
 _DOWNLOADER = re.compile(r"curl|wget|certutil|bitsadmin|iwr|invoke-webrequest", re.I)
+# lodash などにも同じ名前の関数があるため、Node の vm モジュールがあるときだけ数える（runInThisContext は常に数える）
+_VM_ONLY = re.compile(r"runIn(?:New)?Context")
+_VM_MODULE = re.compile(r"""['"`](?:node:)?vm['"`]|\bvm\s*\.""")
+_HEX, _DIGIT, _UPPER, _LOWER = (re.compile(x) for x in (r"[0-9a-fA-F]+", r"[0-9]", r"[A-Z]", r"[a-z]"))
 _COMMENT_LINE = re.compile(r"\s*(?://|#(?!!)|\*|--\s)")
 
 
-def normalize(text: str) -> str:
-    """文字列の分割（'infl' + 'ate' や ['ab','cd'].join('')）をつなぎ、\\x41 / \\u0041 を戻す。"""
+def _is_table(s: str) -> bool:
+    """\\x80\\x81\\x82… のように値が1ずつ増えるだけの文字コード表。符号化したコードはこの形にならない。"""
+    v = [int(x, 16) for x in re.findall(r"(?:\\x|0x)([0-9a-fA-F]{1,2})", s)]
+    return len(v) > 1 and sum(b - a == 1 for a, b in zip(v, v[1:])) >= 0.9 * (len(v) - 1)
+
+
+def _looks_encoded(s: str) -> bool:
+    """カンマ区切りの文字列をつないだものが、単語の一覧ではなく符号化されたデータに見えるか。
+
+    Base64 には数字と大文字と小文字が混ざる。16進なら文字の種類が限られる。
+    前後に単語を足して薄められないよう、BLOB_MIN 文字ずつ区切って見る。
+    """
+    for i in range(0, max(1, len(s) - BLOB_MIN + 1), BLOB_MIN // 4):
+        w = s[i: i + BLOB_MIN]
+        if _HEX.fullmatch(w):
+            return True
+        digit, up, low = len(_DIGIT.findall(w)), len(_UPPER.findall(w)), len(_LOWER.findall(w))
+        if digit >= 0.08 * len(w) and up >= 0.2 * len(w) and low >= 0.2 * len(w):
+            return True
+    return False
+
+
+def _blob_len(text: str, norm: str) -> tuple[int, int]:
+    """(元の文章にある長い文字列, 分割をつないだ後の長い文字列) の長さ。"""
+    raw = [m.group(0) for m in _BLOB.finditer(text) if not _is_table(m.group(0))]
+    best = max((len(b) for b in raw), default=0)
+    if norm == text:
+        return best, best
+    # + や改行でつないだものは、そのまま数える
+    plus = _unescape(_join(text, _JOIN_PLUS))
+    joined = max([best] + [len(m.group(0)) for m in _BLOB.finditer(plus) if not _is_table(m.group(0))])
+    # カンマで並べたものは、単語の一覧（環境変数名など）を除く
+    for m in _BLOB.finditer(norm):
+        b = m.group(0)
+        if len(b) <= joined or _is_table(b):
+            continue
+        if _JOIN_CALL.match(norm, m.end()) or ".join(" in norm[max(0, m.start() - 12): m.start()] or _looks_encoded(b):
+            joined = len(b)
+    return best, joined
+
+
+def _join(text: str, rx: re.Pattern) -> str:
     prev = None
     for _ in range(3):
         if text == prev:
             break
         prev = text
-        text = _JOIN.sub(lambda m: "" if m.group(1) == m.group(2) else m.group(0), text)
+        text = rx.sub(lambda m: "" if m.group(1) == m.group(2) else m.group(0), text)
+    return text
+
+
+def _unescape(text: str) -> str:
     return re.sub(r"\\(?:x([2-7][0-9a-fA-F])|u00([2-7][0-9a-fA-F]))", lambda m: chr(int(m.group(1) or m.group(2), 16)), text)
+
+
+def normalize(text: str) -> str:
+    """文字列の分割（'infl' + 'ate' や ['ab','cd'].join('')）をつなぎ、\\x41 / \\u0041 を戻す。"""
+    return _unescape(_join(text, _JOIN))
 
 
 @dataclass
@@ -53,6 +114,7 @@ class CodeSignals:
     decode: list[str] = field(default_factory=list)
     dynexec: list[str] = field(default_factory=list)
     fetch: list[str] = field(default_factory=list)
+    bundle: bool = False        # 大きなまとめファイルで、長い文字列と展開処理のつながりが見つからない
     split: bool = False         # 分割をつないで初めて見つかった部品がある
 
     @property
@@ -63,18 +125,64 @@ class CodeSignals:
 
 def signals(path: str, text: str) -> CodeSignals:
     sig = CodeSignals(path)
-    raw_blob = max((len(m.group(0)) for m in _BLOB.finditer(text)), default=0)
     norm = normalize(text)
-    sig.blob = max([raw_blob] + [len(m.group(0)) for m in _BLOB.finditer(norm)])
+    raw_blob, sig.blob = _blob_len(text, norm)
+    has_vm = bool(_VM_MODULE.search(text) or _VM_MODULE.search(norm))
     for rx, name in ((_DECODE, "decode"), (_DYNEXEC, "dynexec"), (_FETCH, "fetch")):
         raw = {m.group(0).strip()[:40] for m in rx.finditer(text)}
         allhit = raw | {m.group(0).strip()[:40] for m in rx.finditer(norm)}
+        if name == "dynexec" and not has_vm:
+            allhit = {h for h in allhit if not _VM_ONLY.fullmatch(h)}
+            raw &= allhit
         setattr(sig, name, sorted(allhit)[:5])
         if allhit and not raw:
             sig.split = True
     if sig.blob >= BLOB_MIN and raw_blob < BLOB_MIN:
         sig.split = True
+    if sig.blob >= BLOB_MIN and sig.decode and sig.dynexec and len(text) >= BUNDLE_MIN:
+        sig.bundle = not (_linked(text) or _linked(norm, joined=True))
     return sig
+
+
+_WORD = re.compile(r"[A-Za-z_$][\w$]*")
+_WASM = ("AGFzbQEAAAA", "0061736d01000000")      # Base64 / 16進にした WebAssembly の先頭
+_ASSIGNED = re.compile(r"(?<![\w$])([A-Za-z_$][\w$]*)['\"]?\s*(?:=(?![=>])|:)\s*(?:[\w.$]+\s*\(\s*)?[\[(]*\s*(?=['\"`])")
+
+
+def _linked(text: str, joined: bool = False) -> bool:
+    """長い文字列が、展開処理のすぐ近くにあるか、代入先の変数が展開処理の近くで使われている。"""
+    dec = [m.start() for m in _DECODE.finditer(text)]
+    if not dec:
+        return False
+
+    def near(a: int, b: int) -> bool:
+        # 長い文字列の中に、たまたま展開処理と同じ語が含まれる場合は数えない
+        i, j = bisect_left(dec, a - LINK_NEAR), bisect_left(dec, b)
+        return (i < len(dec) and dec[i] < a) or (j < len(dec) and dec[j] <= b + LINK_NEAR)
+
+    names: set[str] = set()
+    for m in _BLOB.finditer(text):
+        s = m.group(0)
+        # WebAssembly の部品は展開してもスクリプトにならない。つないだ後の文字列は、単語の一覧を除く
+        if _is_table(s) or s.startswith(_WASM) or (joined and not _looks_encoded(s)):
+            continue
+        if near(m.start(), m.end()):
+            return True
+        # 配列の途中に置かれることもあるので、少し前までさかのぼって、最後の代入先を取る
+        a = _ASSIGNED.findall(text, max(0, m.start() - LINK_BACK), m.start() + 1)
+        if a:
+            names.add(a[-1])
+    if not names:
+        return False
+    # 展開処理の周りだけを、重ならないように見る（ファイル全体を変数ごとに調べると遅い）
+    end = 0
+    for d in dec:
+        a, b = max(end, d - LINK_NEAR), d + LINK_NEAR
+        # 区切りで変数名が切れないよう、少し手前から読む
+        if any(w in names for w in _WORD.findall(text, max(0, a - 40), b)):
+            return True
+        end = b
+    return False
 
 
 @dataclass(frozen=True)
@@ -127,6 +235,30 @@ class Hit:
     pattern: Pattern
     line: int
     snippet: str
+    severity: str = ""
+    decoded: str = ""       # エンコード済みの PowerShell を戻したもの
+
+
+# 戻した中身にこれらがあれば、エンコード済みの PowerShell を CRITICAL のままにする
+_PS_RISK = re.compile(
+    r"https?:|ftp:|\\\\\w|\b(?:iex|iwr|irm|curl|wget|saps|start|certutil|bitsadmin|mshta|rundll32|regsvr32|schtasks|(?<!\.)cmd|pwsh|powershell)\b"
+    r"|Invoke-|Start-|New-Object|Add-Type|Download|WebClient|Net\.|Sockets|Reflection|FromBase64|Convert\]|\[char|-join|-bxor"
+    r"|Hidden|EncodedCommand|Compression|MemoryStream|Set-MpPreference|Add-MpPreference|Register-|New-Service|HK(?:CU|LM)|\.exe\b|\.dll\b"
+    r"|Get-Credential|Get-Clipboard|\$env:(?:TEMP|TMP|APPDATA|LOCALAPPDATA|PUBLIC)|Get-Content|\bgc\b|\bcat\b|\[scriptblock\]|`", re.I)
+_PS_PAYLOAD = re.compile(r"\s([A-Za-z0-9+/]{20,}={0,2})(?![A-Za-z0-9+/=])")
+
+
+def decode_powershell(command: str) -> str:
+    """-EncodedCommand の中身（UTF-16LE の Base64）を戻す。戻せなければ空。実行はしない。"""
+    m = _PS_PAYLOAD.search(command)
+    if not m:
+        return ""
+    try:
+        s = base64.b64decode(m.group(1), validate=True).decode("utf-16-le")
+    except (binascii.Error, ValueError):
+        return ""
+    # 別の方式のデータを無理に読んだものは、読めたことにしない
+    return s if s and sum(c.isascii() and (c.isprintable() or c in "\r\n\t") for c in s) >= 0.95 * len(s) else ""
 
 
 def scan_commands(text: str, code: bool = False) -> list[Hit]:
@@ -160,6 +292,12 @@ def scan_commands(text: str, code: bool = False) -> list[Hit]:
                 continue
             off = max(s, m.start() - 60)
             snippet = text[off: off + 180].split("\n", 1)[0]
-            out.append(Hit(p, text.count("\n", 0, m.start()) + 1, snippet))
+            hit = Hit(p, text.count("\n", 0, m.start()) + 1, snippet, p.severity)
+            if p.id == "ps.encoded":
+                e = text.find("\n", m.end())
+                hit.decoded = decode_powershell(text[m.start(): e if e != -1 else len(text)][:40000])
+                if hit.decoded and not _PS_RISK.search(hit.decoded):
+                    hit.severity = "WARN"
+            out.append(hit)
             break       # 1ファイルにつき、同じ種類は最初の1か所
     return out

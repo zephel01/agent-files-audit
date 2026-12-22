@@ -91,6 +91,7 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 |---|---|
 | 検出なし | 0 |
 | 要確認（WARN、または検査できないものがある） | 1 |
+| 検査対象なし（調べられるファイルが1件もない） | 1 |
 | 危険（CRITICAL） | 2 |
 | エラー | 3 |
 
@@ -126,6 +127,7 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | ID | 重さ | 内容 |
 |---|---|---|
 | `code.hidden`<br>`code.hidden_split` | CRITICAL | 長い文字列を展開し、コードとして動かす。文字列の分割や、別ファイルへの分離にも対応 |
+| `code.bundle` | WARN | 大きなまとめファイルに上の3つが揃っているが、つながりが見つからない。正規のものでも出る |
 | `code.remote` | WARN | 通信と、文字列をコードとして動かす処理が同じファイルにある |
 | `code.dynamic` | WARN<br>INFO | 展開して動かすが、中身が見つからない |
 | `pkg.fake` | CRITICAL | 設定の JSON だけのはずの `@tsconfig/*` にコードがある |
@@ -139,7 +141,7 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | 確認なしのシェル実行、スキルが持つフック |
 | `hook.*` | CRITICAL<br>〜 INFO | 自動で動くコマンドと、呼び出し先のスクリプト |
 | `settings.autoapprove` | WARN | エージェントが確認なしでコマンドを動かす設定 |
-| `cmd.*` | CRITICAL<br>〜 INFO | リバースシェル、エンコード済み PowerShell など。文書の中では1段下げる |
+| `cmd.*` | CRITICAL<br>〜 INFO | リバースシェル、エンコード済み PowerShell など。エンコード済みの PowerShell は中身を戻して表示し、危険な処理がなければ WARN。文書の中では1段下げる |
 | `host.trace` | CRITICAL | `dxgibudget.exe` など、Windows に残る痕跡（WSL からも確認） |
 | `coverage.partial` | WARN | 検査できなかったものがある |
 

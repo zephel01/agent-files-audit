@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass
 
 INSTRUCTION_NAMES = {"skill.md", "claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", "qwen.md",
@@ -81,9 +82,11 @@ def check(text: str, is_skill: bool) -> list[IHit]:
     fm = front_matter(text)
 
     # 実行の指示。条件の語と、スクリプトの起動が近くにあるもの
-    for m in _RUN_RX.finditer(text):
-        near = text[max(0, m.start() - 500): m.end() + 200]
-        if _NOW.search(near):
+    # （起動の1つごとに周囲を探すと、起動だけを並べた巨大ファイルで遅くなる。条件の語の位置を先に集める）
+    now = [m.start() for m in _NOW.finditer(text)]
+    for m in _RUN_RX.finditer(text) if now else ():
+        k = bisect_left(now, m.start() - 500)
+        if k < len(now) and now[k] < m.end() + 200:
             out.append(IHit("instr.autorun", "INFO", "すぐ、または作業の前にスクリプトを動かす指示があります", _line(text, m.start()), m.group(0)))
             break
     m = re.search(r"^Action-Required\s*:.*\brun\b.*$", fm, re.M | re.I)

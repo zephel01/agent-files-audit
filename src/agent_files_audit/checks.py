@@ -126,9 +126,10 @@ class Auditor:
         if not runners:
             return
         # 長い文字列だけを別のファイルに置く形
-        blobs_only = [s for s in sigs if s.blob >= code_check.BLOB_MIN and s not in runners]
+        blobs_only = [s for s in sigs if s.blob >= code_check.SPLIT_BLOB_MIN and s not in runners]
         if blobs_only and u.is_skill:
-            self.rep.add("CRITICAL", "code.hidden_split", "隠しコードを、別のファイルに分けて動かしている可能性があります", detail,
+            # Base64 だけなら画像の受け渡しでも使う。圧縮や暗号化を戻して動かすものだけを CRITICAL にする
+            self.rep.add("CRITICAL" if any(s.packed for s in runners) else "WARN", "code.hidden_split", "隠しコードを、別のファイルに分けて動かしている可能性があります", detail,
                          [self._sig(s) for s in runners + blobs_only], u.root)
         else:
             packed = any(s.packed for s in runners)

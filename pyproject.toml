@@ -23,6 +23,7 @@ agent-files-audit = "agent_files_audit.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/zephel01/agent-files-audit"
+Changelog = "https://github.com/zephel01/agent-files-audit/blob/main/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "agent_files_audit.__version__" }

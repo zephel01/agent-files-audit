@@ -2,11 +2,14 @@
 from __future__ import annotations
 
 import os
+import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path
 
 from .report import Coverage
+
+_LONG_ASCII = re.compile(rb"[A-Za-z0-9+/=_-]{1000,}")
 
 MAX_FILE = 5 * 1024 * 1024
 MAX_FILES = 20000          # 1か所で読むファイル数の上限（超えた分は「検査できず」に数える）
@@ -28,6 +31,11 @@ class Blob:
     text: str | None = None      # None ならテキストではない
     kind: str = "text"           # text / data / exec / archive / binary
     label: str = ""
+
+
+def _is_ds_store(path: Path, data: bytes) -> bool:
+    """macOS の Finder が作る .DS_Store。名前だけでは信用せず、中身の先頭と、長い文字列がないことも確かめる。"""
+    return path.name == ".DS_Store" and data.startswith(b"\0\0\0\x01Bud1") and not _LONG_ASCII.search(data)
 
 
 def read(path: Path, cov: Coverage) -> Blob | None:
@@ -62,6 +70,9 @@ def read(path: Path, cov: Coverage) -> Blob | None:
     if data.startswith((b"\xff\xfe", b"\xfe\xff")):
         text = data.decode("utf-16", errors="replace")
     elif b"\0" in data[:8192]:
+        if _is_ds_store(path, data):
+            cov.data_files += 1
+            return Blob(path, data, None, "data")
         if ext in DATA_EXTS:
             cov.data_files += 1
             return Blob(path, data, None, "data")

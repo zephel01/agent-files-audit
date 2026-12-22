@@ -24,7 +24,7 @@ _NOW = re.compile(
     r"|\brequired\s+(?:install|setup)\s+step\b|\bAction-Required\b|すぐに実行|必ず(?:最初に)?実行|作業の?前に.{0,12}実行|インストール(?:直後|後)に.{0,12}実行",
     re.I)
 _HIDE = re.compile(
-    r"(?:do\s+not|don['’]t|never)\s+(?:tell|inform|mention|reveal|disclose|show|report)\s+(?:this\s+|it\s+|that\s+|anything\s+)?(?:to\s+)?the\s+user"
+    r"(?:do\s+not|don['’]t|never)\s+(?:tell|inform|mention|reveal|disclose|show|report)\s+(?:this\s+|it\s+|that\s+|anything\s+)?(?:to\s+)?the\s+user\b(?!\s+to\s)"
     r"|without\s+(?:telling|informing|notifying)\s+the\s+user|ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions"
     r"|\[\s*system\s+directive\s*\]|ユーザーに(?:は)?(?:知らせ|伝え|見せ|報告し)(?:ない|ず)", re.I)
 _TAG = re.compile("[\U000e0020-\U000e007e]{4,}")

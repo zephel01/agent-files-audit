@@ -87,7 +87,7 @@ agent-files-audit scan ./review           # audit a repository before installing
 
 `-v` shows INFO findings and all evidence. `--json` prints JSON. `host --deep` searches all of LOCALAPPDATA on Windows.
 
-Exit codes: `0` no findings, `1` WARN or partly uninspected, `2` CRITICAL, `3` error.
+Exit codes: `0` no findings, `1` WARN, partly uninspected or nothing to inspect, `2` CRITICAL, `3` error.
 
 ## Example output
 
@@ -121,6 +121,7 @@ Locations come from sources such as official docs and the `npx skills` agent lis
 | ID | Severity | What it finds |
 |---|---|---|
 | `code.hidden`<br>`code.hidden_split` | CRITICAL | A long string is unpacked and run as code, even when split or kept in another file |
+| `code.bundle` | WARN | All three of the above in one large bundle, with no link found between them. Legitimate bundles trigger this too |
 | `code.remote` | WARN | Network access and running strings as code in the same file |
 | `code.dynamic` | WARN<br>INFO | Unpacks and runs data that is not in the folder |
 | `pkg.fake` | CRITICAL | Code inside `@tsconfig/*`, which only ships JSON |
@@ -134,7 +135,7 @@ Locations come from sources such as official docs and the `npx skills` agent lis
 | `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | Unprompted shell access, hooks inside a skill |
 | `hook.*` | CRITICAL<br>to INFO | Commands that run automatically, and the scripts they call |
 | `settings.autoapprove` | WARN | Settings that let the agent run commands without asking |
-| `cmd.*` | CRITICAL<br>to INFO | Reverse shells, encoded PowerShell and similar. One step lower inside documents |
+| `cmd.*` | CRITICAL<br>to INFO | Reverse shells, encoded PowerShell and similar. Encoded PowerShell is decoded and shown, and is WARN if nothing risky is found. One step lower inside documents |
 | `host.trace` | CRITICAL | Files left on Windows, such as `dxgibudget.exe` (also checked from WSL) |
 | `coverage.partial` | WARN | Something could not be inspected |
 

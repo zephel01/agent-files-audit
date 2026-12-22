@@ -77,14 +77,16 @@ class Auditor:
                 for h in instruction_check.check(b.text[:instruction_check.MAX_TEXT], b.path.name.lower() == "skill.md"):
                     rep.add(h.severity, h.id, h.title, "", [f"{rel(b.path)}:{h.line}  {h.snippet}"], u.root)
             for hit in code_check.scan_commands(b.text, code):
-                sev = hit.pattern.severity
+                sev = hit.severity
+                where = f"{rel(b.path)}:{hit.line}  "
+                ev = [where + hit.snippet] + ([where + "戻した中身: " + hit.decoded] if hit.decoded else [])
                 if hit.pattern.id == "agent.bypass" and not u.is_skill:      # リポジトリの CI やテストでは普通に使う
                     sev = "INFO"
-                    cmds.setdefault((sev, hit.pattern.id, hit.pattern.desc), []).append(f"{rel(b.path)}:{hit.line}  {hit.snippet}")
+                    cmds.setdefault((sev, hit.pattern.id, hit.pattern.desc), []).extend(ev)
                     continue
                 if not code:      # 文書の中の例は1段下げる（セキュリティの解説などに出てくるため）
                     sev = {"CRITICAL": "WARN", "WARN": "INFO"}[sev]
-                cmds.setdefault((sev, hit.pattern.id, hit.pattern.desc), []).append(f"{rel(b.path)}:{hit.line}  {hit.snippet}")
+                cmds.setdefault((sev, hit.pattern.id, hit.pattern.desc), []).extend(ev)
         for (sev, cid, desc), ev in cmds.items():
             rep.add(sev, "cmd." + cid, desc, "", ev, u.root)
 
@@ -111,13 +113,19 @@ class Auditor:
         # 文書は「動かす側」には数えないが、文字列の隠し場所にはなりうる
         sigs = [code_check.signals(rel(b.path), b.text) for b in blobs if b.text is not None]
         code = [s for s in sigs if s.path not in docs]
-        complete = [s for s in code if s.blob >= code_check.BLOB_MIN and s.decode and s.dynexec]
+        complete = [s for s in code if s.blob >= code_check.BLOB_MIN and s.decode and s.dynexec and not s.bundle]
+        bundles = [s for s in code if s.bundle]
         detail = "長い文字列を展開して、コードとして動かす形になっています。中身は外から読めません。"
         if complete:
             self.rep.add("CRITICAL", "code.hidden", "隠しコードを展開して動かす処理があります",
                          detail + ("\n部品の名前や文字列を分割して、見つかりにくくしています。" if any(s.split for s in complete) else ""),
                          [self._sig(s) for s in complete], u.root)
             return
+        if bundles:
+            self.rep.add("WARN", "code.bundle", "大きなまとめファイルに、長い文字列、展開、実行の処理が入っています",
+                         "正規のまとめファイルでも普通に揃います。つながりは見つかりませんでしたが、隠しコードがないとは言えません。"
+                         "\n配布元の公開版と同じ中身かを確かめてください。", [self._sig(s) for s in bundles], u.root)
+            code = [s for s in code if not s.bundle]
         remote = [s for s in code if s.fetch and s.dynexec]
         if remote:
             self.rep.add("WARN" if u.is_skill else "INFO", "code.remote", "通信と、文字列をコードとして動かす処理が同じファイルにあります",
@@ -190,7 +198,8 @@ class Auditor:
                      "", cmds, src)
         for c in cmds:
             for hit in code_check.scan_commands(c):
-                self.rep.add(hit.pattern.severity, "hook." + hit.pattern.id, f"フックのコマンド: {hit.pattern.desc}", "", [c], src)
+                self.rep.add(hit.severity, "hook." + hit.pattern.id, f"フックのコマンド: {hit.pattern.desc}", "",
+                             ["戻した中身: " + hit.decoded, c] if hit.decoded else [c], src)
             for s in discover.scripts_in_command(c, base, plugin_root):
                 if str(s).startswith(("/usr/", "/bin/", "/sbin/", "/System/")):
                     continue

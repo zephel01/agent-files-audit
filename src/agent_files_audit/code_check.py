@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from dataclasses import dataclass, field
 
 BLOB_MIN = 200
@@ -30,6 +31,7 @@ _FETCH = re.compile(
     r"\bfetch\s*\(|\bhttps?\.(?:get|request)\s*\(|\baxios\b|XMLHttpRequest|\burlopen\s*\(|\brequests\.(?:get|post)\s*\("
     r"|\burllib\.request|DownloadString|Invoke-(?:WebRequest|RestMethod)|\b(?:iwr|irm)\s", re.I)
 _PACKED = re.compile(r"inflate|gunzip|unzip|brotli|Decompress|decompress|Decipher|marshal|pako", re.I)
+_DOWNLOADER = re.compile(r"curl|wget|certutil|bitsadmin|iwr|invoke-webrequest", re.I)
 _COMMENT_LINE = re.compile(r"\s*(?://|#(?!!)|\*|--\s)")
 
 
@@ -130,10 +132,21 @@ class Hit:
 def scan_commands(text: str, code: bool = False) -> list[Hit]:
     """code=True のときは、コメントだけの行を飛ばす（動かないため）。"""
     out: list[Hit] = []
+    # before を持つパターンはどれもダウンロードの語が要る。その近くだけを詳しく調べる
+    dl = [m.start() for m in _DOWNLOADER.finditer(text)]
     for p in COMMANDS:
+        if p.before and not dl:
+            continue
         pos = 0
         while m := p.rx.search(text, pos):
             # 1行が極端に長いファイルでも遅くならないよう、行全体を切り出す前に近くだけを見る
+            if p.before:
+                k = bisect_left(dl, m.start() - 260)
+                if k == len(dl):
+                    break
+                if dl[k] >= m.start():       # 近くにない。次の語まで飛ばす
+                    pos = max(m.end(), dl[k])
+                    continue
             near = text[max(0, m.start() - 260): m.start()].rsplit("\n", 1)[-1]
             if p.before and not p.before.search(near):
                 pos = m.end()

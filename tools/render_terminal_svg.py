@@ -67,7 +67,8 @@ def render(prompt: str, lines: list[str]) -> str:
             elif text.startswith("=="):
                 parts.append(f'<text x="{PAD_X}" y="{y}" fill="#a5f3fc">{html.escape(text)}</text>')
             else:
-                parts.append(f'<text x="{PAD_X}" y="{y}" fill="#94a3b8">{html.escape(text)}</text>')
+                indent = len(text) - len(text.lstrip())      # 先頭の空白は SVG で消えるので、位置で字下げする
+                parts.append(f'<text x="{PAD_X + indent * CHAR_W:g}" y="{y}" fill="#94a3b8">{html.escape(text.strip())}</text>')
         y += LINE_H
     parts.append("</g></svg>")
     return "\n".join(parts)

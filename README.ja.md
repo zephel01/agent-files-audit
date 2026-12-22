@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml"><img src="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/zephel01/agent-files-audit/releases"><img src="https://img.shields.io/github/v/release/zephel01/agent-files-audit?include_prereleases&sort=semver&color=34d399" alt="Release"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-34d399" alt="macOS | Linux | Windows">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/dependencies-zero-22d3ee" alt="依存ゼロ">
   <img src="https://img.shields.io/badge/mode-read--only-a78bfa" alt="読み取り専用">
@@ -103,18 +103,20 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 
 ## 対応しているツール
 
-| ツール | スキル | そのほか |
-|---|---|---|
-| 共通（`~/.agents`） | ✓ | AGENTS.md、`npx skills` の記録 |
-| Claude Code | ✓ | CLAUDE.md、agents、commands、hooks、プラグイン、settings、MCP の一覧 |
-| Codex CLI | ✓ | AGENTS.md、prompts、hooks、プラグイン、config.toml |
-| Cursor | ✓ | rules、commands、hooks、MCP の一覧 |
-| Hermes Agent | ✓ | SOUL.md、hooks、配布元の記録 |
-| OpenClaw | ✓ | AGENTS.md、SOUL.md、hooks |
-| Gemini CLI / Antigravity | ✓ | GEMINI.md、commands、extensions |
-| Grok | ✓ | GROK.md、プラグイン |
-| opencode | ✓ | AGENTS.md、agent、command、プラグイン、opencode.json |
-| そのほか（Qwen・Kiro・Windsurf など） | ✓ | スキルの置き場所だけ |
+どのツールも、スキルの置き場所を検査します。
+
+| ツール | スキルのほかに見るもの |
+|---|---|
+| 共通（`~/.agents`） | AGENTS.md、`npx skills` の記録 |
+| Claude Code | CLAUDE.md、agents、commands、hooks、プラグイン、settings、MCP の一覧 |
+| Codex CLI | AGENTS.md、prompts、hooks、プラグイン、config.toml |
+| Cursor | rules、commands、hooks、MCP の一覧 |
+| Hermes Agent | SOUL.md、hooks、配布元の記録 |
+| OpenClaw | AGENTS.md、SOUL.md、hooks |
+| Gemini CLI / Antigravity | GEMINI.md、commands、extensions |
+| Grok | GROK.md、プラグイン |
+| opencode | AGENTS.md、agent、command、プラグイン、opencode.json |
+| そのほか（Qwen・Kiro・Windsurf など） | ―（スキルだけ） |
 
 置き場所は公式ドキュメントと `npx skills` の対応一覧などから集めたもので、全部を実機で確かめたわけではありません。`agent-files-audit list -v` で確認し、違っていれば下の方法で直せます。
 
@@ -122,21 +124,21 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 
 | ID | 重さ | 内容 |
 |---|---|---|
-| `code.hidden` `code.hidden_split` | CRITICAL | 長い文字列を展開し、コードとして動かす。文字列の分割や、別ファイルへの分離にも対応 |
+| `code.hidden`<br>`code.hidden_split` | CRITICAL | 長い文字列を展開し、コードとして動かす。文字列の分割や、別ファイルへの分離にも対応 |
 | `code.remote` | WARN | 通信と、文字列をコードとして動かす処理が同じファイルにある |
-| `code.dynamic` | WARN / INFO | 展開して動かすが、中身が見つからない |
+| `code.dynamic` | WARN<br>INFO | 展開して動かすが、中身が見つからない |
 | `pkg.fake` | CRITICAL | 設定の JSON だけのはずの `@tsconfig/*` にコードがある |
 | `pkg.bundled` | WARN | スキルに `node_modules` が同梱されている |
 | `file.executable` | WARN | 実行ファイルが入っている |
-| `ioc.*` | CRITICAL / WARN | 既知の配布元、ハッシュ、ホスト名。`ioc.decoy` はすでに実行された形跡 |
+| `ioc.*` | CRITICAL<br>WARN | 既知の配布元、ハッシュ、ホスト名。`ioc.decoy` はすでに実行された形跡 |
 | `source.host` | WARN | surge.sh から配られたスキル |
 | `instr.autorun` | INFO | すぐ、または作業の前にスクリプトを動かす指示 |
-| `instr.inject` | WARN / INFO | 読み込んだ時点で確認なしに動く `` !`…` `` |
-| `instr.invisible` `instr.comment` `instr.hide` | CRITICAL〜INFO | 見えない文字、コメント内の指示、ユーザーに隠す文 |
-| `skill.allowed_tools` `skill.hooks` | WARN / INFO | 確認なしのシェル実行、スキルが持つフック |
-| `hook.*` | CRITICAL〜INFO | 自動で動くコマンドと、呼び出し先のスクリプト |
+| `instr.inject` | WARN<br>INFO | 読み込んだ時点で確認なしに動く `` !`…` `` |
+| `instr.invisible`<br>`instr.comment`<br>`instr.hide` | CRITICAL<br>〜 INFO | 見えない文字、コメント内の指示、ユーザーに隠す文 |
+| `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | 確認なしのシェル実行、スキルが持つフック |
+| `hook.*` | CRITICAL<br>〜 INFO | 自動で動くコマンドと、呼び出し先のスクリプト |
 | `settings.autoapprove` | WARN | エージェントが確認なしでコマンドを動かす設定 |
-| `cmd.*` | CRITICAL〜INFO | リバースシェル、エンコード済み PowerShell など。文書の中では1段下げる |
+| `cmd.*` | CRITICAL<br>〜 INFO | リバースシェル、エンコード済み PowerShell など。文書の中では1段下げる |
 | `host.trace` | CRITICAL | `dxgibudget.exe` など、Windows に残る痕跡（WSL からも確認） |
 | `coverage.partial` | WARN | 検査できなかったものがある |
 

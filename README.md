@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml"><img src="https://github.com/zephel01/agent-files-audit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/zephel01/agent-files-audit/releases"><img src="https://img.shields.io/github/v/release/zephel01/agent-files-audit?include_prereleases&sort=semver&color=34d399" alt="Release"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-34d399" alt="macOS | Linux | Windows">
   <img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/dependencies-zero-22d3ee" alt="Zero dependencies">
   <img src="https://img.shields.io/badge/mode-read--only-a78bfa" alt="Read-only">
@@ -98,18 +98,20 @@ This is a harmless dummy that only copies the shape of a hidden loader.
 
 ## Supported tools
 
-| Tool | Skills | Also reads |
-|---|---|---|
-| Shared (`~/.agents`) | ✓ | AGENTS.md, the `npx skills` lock file |
-| Claude Code | ✓ | CLAUDE.md, agents, commands, hooks, plugins, settings, MCP list |
-| Codex CLI | ✓ | AGENTS.md, prompts, hooks, plugins, config.toml |
-| Cursor | ✓ | rules, commands, hooks, MCP list |
-| Hermes Agent | ✓ | SOUL.md, hooks, source records |
-| OpenClaw | ✓ | AGENTS.md, SOUL.md, hooks |
-| Gemini CLI / Antigravity | ✓ | GEMINI.md, commands, extensions |
-| Grok | ✓ | GROK.md, plugins |
-| opencode | ✓ | AGENTS.md, agent, command, plugins, opencode.json |
-| Others (Qwen, Kiro, Windsurf, …) | ✓ | Skill folders only |
+Skill folders are audited for every tool.
+
+| Tool | Reads besides skills |
+|---|---|
+| Shared (`~/.agents`) | AGENTS.md, the `npx skills` lock file |
+| Claude Code | CLAUDE.md, agents, commands, hooks, plugins, settings, MCP list |
+| Codex CLI | AGENTS.md, prompts, hooks, plugins, config.toml |
+| Cursor | rules, commands, hooks, MCP list |
+| Hermes Agent | SOUL.md, hooks, source records |
+| OpenClaw | AGENTS.md, SOUL.md, hooks |
+| Gemini CLI / Antigravity | GEMINI.md, commands, extensions |
+| Grok | GROK.md, plugins |
+| opencode | AGENTS.md, agent, command, plugins, opencode.json |
+| Others (Qwen, Kiro, Windsurf, …) | — (skills only) |
 
 Locations come from sources such as official docs and the `npx skills` agent list, and not all of them were verified on a real machine. Check with `agent-files-audit list -v` and correct them as described below.
 
@@ -117,21 +119,21 @@ Locations come from sources such as official docs and the `npx skills` agent lis
 
 | ID | Severity | What it finds |
 |---|---|---|
-| `code.hidden` `code.hidden_split` | CRITICAL | A long string is unpacked and run as code, even when split or kept in another file |
+| `code.hidden`<br>`code.hidden_split` | CRITICAL | A long string is unpacked and run as code, even when split or kept in another file |
 | `code.remote` | WARN | Network access and running strings as code in the same file |
-| `code.dynamic` | WARN / INFO | Unpacks and runs data that is not in the folder |
+| `code.dynamic` | WARN<br>INFO | Unpacks and runs data that is not in the folder |
 | `pkg.fake` | CRITICAL | Code inside `@tsconfig/*`, which only ships JSON |
 | `pkg.bundled` | WARN | `node_modules` bundled with a skill |
 | `file.executable` | WARN | Bundled executables |
-| `ioc.*` | CRITICAL / WARN | Known sources, hashes and hosts. `ioc.decoy` means the malware already ran |
+| `ioc.*` | CRITICAL<br>WARN | Known sources, hashes and hosts. `ioc.decoy` means the malware already ran |
 | `source.host` | WARN | Skills served from surge.sh |
 | `instr.autorun` | INFO | Instructions to run a script immediately or before any work |
-| `instr.inject` | WARN / INFO | `` !`…` `` commands that run without a prompt when the skill loads |
-| `instr.invisible` `instr.comment` `instr.hide` | CRITICAL to INFO | Invisible text, instructions in comments, text that hides things from the user |
-| `skill.allowed_tools` `skill.hooks` | WARN / INFO | Unprompted shell access, hooks inside a skill |
-| `hook.*` | CRITICAL to INFO | Commands that run automatically, and the scripts they call |
+| `instr.inject` | WARN<br>INFO | `` !`…` `` commands that run without a prompt when the skill loads |
+| `instr.invisible`<br>`instr.comment`<br>`instr.hide` | CRITICAL<br>to INFO | Invisible text, instructions in comments, text that hides things from the user |
+| `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | Unprompted shell access, hooks inside a skill |
+| `hook.*` | CRITICAL<br>to INFO | Commands that run automatically, and the scripts they call |
 | `settings.autoapprove` | WARN | Settings that let the agent run commands without asking |
-| `cmd.*` | CRITICAL to INFO | Reverse shells, encoded PowerShell and similar. One step lower inside documents |
+| `cmd.*` | CRITICAL<br>to INFO | Reverse shells, encoded PowerShell and similar. One step lower inside documents |
 | `host.trace` | CRITICAL | Files left on Windows, such as `dxgibudget.exe` (also checked from WSL) |
 | `coverage.partial` | WARN | Something could not be inspected |
 

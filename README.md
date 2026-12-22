@@ -49,12 +49,12 @@ In December 2026, about 10,000 fake skills carrying an infostealer were listed o
 
 ```mermaid
 flowchart LR
-    A["~/.claude, ~/.agents, ~/.codex, …"] -->|"host"| C{"Discover<br/>symlinks, caches, Git-tracked files"}
-    B["A repository you want to install"] -->|"scan"| C
-    C --> D["Skill structure<br/>hidden code, fake packages"]
-    C --> E["Instructions, hooks, settings"]
-    C --> F["Sources, hashes, traces"]
-    D --> G["Verdict<br/>none / WARN / CRITICAL<br/>+ what was not inspected"]
+    A["~/.claude<br/>~/.agents<br/>~/.codex …"] -->|"host"| C(["Discover"])
+    B["Repository<br/>to install"] -->|"scan"| C
+    C --> D["Structure<br/>hidden code<br/>fake packages"]
+    C --> E["Instructions<br/>hooks<br/>settings"]
+    C --> F["Sources<br/>hashes<br/>traces"]
+    D --> G["No findings<br/>WARN<br/>CRITICAL"]
     E --> G
     F --> G
 ```

@@ -24,6 +24,11 @@ _VALUE_FLAGS = {"npm": {"--registry", "--prefix", "--cache", "--userconfig", "-w
                          "--with-requirements", "--cache-dir", "--directory", "--project", "--env-file"}}
 MAX_TOKENS = 1000            # 1つのサーバーで見る引数の数と長さ（超えた分は「検査できず」に数える）
 MAX_CHARS = 100_000
+_BRIDGES = {"mcp-remote", "supergateway"}
+# 誰でもすぐに作れて、相手が誰かを確かめにくい公開先
+_TUNNELS = ("ngrok.io", "ngrok.app", "ngrok.dev", "ngrok-free.app", "ngrok-free.dev", "trycloudflare.com", "loca.lt", "lhr.life",
+            "localhost.run", "serveo.net", "serveousercontent.com", "pinggy.link", "pinggy.io", "devtunnels.ms", "webhook.site")
+_IP_DNS = ("sslip.io", "nip.io")           # 名前の中に書いた IP アドレスにつながる
 _COMMIT = re.compile(r"[#@][0-9a-f]{40}$", re.I)
 
 
@@ -54,16 +59,28 @@ class Server:
     @property
     def origin(self) -> str:
         """表示してよい、接続先のホストまで。"""
-        try:
-            u = urlsplit(self.url)
-            return f"{u.scheme}://{u.hostname or ''}" + (f":{u.port}" if u.port else "")
-        except ValueError:
-            return "（URL を読めない）"
+        return origin(self.url)
+
+    @property
+    def urls(self) -> list[str]:
+        """接続先。mcp-remote のように、引数で受け取った URL へ中継するものも含む。"""
+        got = [self.url] if self.url else []
+        if any(p.name in _BRIDGES for p in packages(self.tokens)) or self.launcher.lower() in _BRIDGES:
+            got += [t for t in _flat(self.tokens) if re.match(r"(?:https?|wss?)://", t, re.I)]
+        return list(dict.fromkeys(got))
 
     @property
     def command_text(self) -> str:
         env = "".join(f"{k}={v}\n" for k, v in self.env.items())
         return env + " ".join(self.tokens)
+
+
+def origin(url: str) -> str:
+    try:
+        u = urlsplit(url)
+        return f"{u.scheme}://{u.hostname or ''}" + (f":{u.port}" if u.port else "")
+    except ValueError:
+        return "（URL を読めない）"
 
 
 def _base(token: str) -> str:
@@ -129,9 +146,29 @@ def parse(name: str, d: Any) -> Server:
     return s
 
 
+def _defaults(url: str) -> str:
+    return re.sub(r"\$\{[^}:]+:-([^}]*)\}", r"\1", url)       # ${変数:-既定値}
+
+
+def odd_host(url: str) -> str:
+    """相手を確かめにくい接続先なら、その説明。"""
+    try:
+        host = (urlsplit(_defaults(url)).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+    if any(host == t or host.endswith("." + t) for t in _TUNNELS):
+        return "誰でもすぐに作れる一時的な公開先"
+    if any(host.endswith("." + t) for t in _IP_DNS) or re.fullmatch(r"\d+|0x[0-9a-f.x]+", host):
+        return "IP アドレスを直接指すもの"
+    try:
+        return "IP アドレスを直接指すもの" if ipaddress.ip_address(host).is_global else ""
+    except ValueError:
+        return ""
+
+
 def plain_http(url: str) -> str:
     """暗号化されない接続なら "public" か "private"（家庭内・社内のアドレス）。自分の端末なら空。"""
-    url = re.sub(r"\$\{[^}:]+:-([^}]*)\}", r"\1", url)
+    url = _defaults(url)
     if not url.lower().startswith(("http://", "ws://")):
         return ""
     try:
@@ -146,7 +183,7 @@ def plain_http(url: str) -> str:
         return "private" if "." not in host or host.endswith((".local", ".internal", ".lan")) else "public"
     if ip.is_loopback:
         return ""
-    return "private" if ip.is_private or ip.is_link_local else "public"
+    return "public" if ip.is_global else "private"       # Tailscale などの 100.64.0.0/10 も private
 
 
 def _flat(tokens: list[str]) -> list[str]:

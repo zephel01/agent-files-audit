@@ -32,8 +32,11 @@ MCP サーバーの設定には、エージェントが自動で動かすコマ�
 | `mcp.present` | WARN | リポジトリに、起動コマンドつきの設定がある（`scan` のときだけ） |
 | `mcp.trust` | WARN | Gemini CLI の `trust: true`。ツールを確認なしで実行する |
 | `mcp.http` | WARN / INFO | 暗号化されない接続。家庭内や社内のアドレスは INFO、自分の端末は対象外 |
+| `mcp.endpoint` | WARN | 相手を確かめにくい接続先。外部の IP アドレスを直接指すものと、ngrok や trycloudflare.com などの一時的な公開先 |
 | `mcp.unpinned` | INFO | 版を固定していないパッケージ |
 | `mcp.list` | INFO | サーバーの一覧 |
+
+`mcp-remote` と `supergateway` は、引数に書かれた接続先も調べます。悪性の接続先だけを集めた公開の一覧は見つからなかったため、接続先の形で判断しています。確かな悪性ホストは `ioc.domain` で見つけます。
 
 `headersHelper` は、Claude Code が接続のたびにシェルで動かすコマンドです。起動コマンドのないリモートのサーバーにも書けます。
 

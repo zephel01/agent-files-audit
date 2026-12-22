@@ -25,7 +25,6 @@
 | `code.bundle` | 配布元の公開版と同じ中身か |
 | `mcp.present`、`hook.present` | 書かれているコマンドに心当たりがあるか |
 | `skill.allowed_tools` | そのスキルに、すべてのシェルコマンドの許可が必要か |
-| `cmd.sh.pipe` | インストール手順の案内文ではないか |
 | `coverage.partial` | 見ていないファイルが何か。`-v` で全件を表示 |
 
 ### 結果を人に見せる前に
@@ -106,6 +105,11 @@
 | `unix.rc_append` | WARN | シェルの起動ファイルに追記 |
 | `secret.path` | WARN | 認証情報のファイルに触れている |
 | `agent.bypass` | WARN | エージェントの確認を外す指定 |
+
+スクリプトの中では、次のものを INFO に下げます。フックと MCP サーバーの起動コマンドでは下げません。
+
+- `cmd.secret.path`：ファイルの名前が、除外の一覧や説明文に出てくるだけのとき。読み取りの処理が近くにあるときや、名前の一覧と通信が同じファイルにあるときは WARN のままです
+- `cmd.sh.pipe`：uv、Bun、Deno、Rust、Docker、Claude Code の公式の導入コマンドを、文章の中で案内しているだけのとき
 
 ### そのほか
 

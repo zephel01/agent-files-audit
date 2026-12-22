@@ -101,7 +101,10 @@ def read(path: Path, cov: Coverage) -> Blob | None:
         if ext in DATA_EXTS:
             cov.data_files += 1
             return Blob(path, digest, None, "data")
-        cov.skip(path, "バイナリ（種類を判別できない）")
+        name = path.name.lower()
+        kind = ("WebAssembly" if head.startswith(b"\0asm") else "拡張子は Python のバイトコード" if name.endswith((".pyc", ".pyo"))
+                else "拡張子は圧縮した WebAssembly" if name.endswith((".wasm.br", ".wasm.gz")) else "")
+        cov.skip(path, f"バイナリの中は見ていない（{kind or '種類を判別できない'}）")
         return Blob(path, digest, None, "binary")
     else:
         text = data.decode("utf-8", errors="replace")
@@ -123,10 +126,12 @@ def inside(p: Path, root: Path) -> bool:
 
 
 def walk(root: Path, cov: Coverage, skip_dirs: frozenset[str] = frozenset({".git"}),
-         stop: set[Path] | None = None, limit: int = MAX_FILES) -> list[Path]:
+         stop: set[Path] | None = None, limit: int = MAX_FILES,
+         follow_top: bool = False) -> list[Path]:
     """root の下のファイル。node_modules にも入る。root の外を指すリンクはたどらず「検査できず」に数える。
 
     root 自体がリンクなら実体をたどる（npx skills は ~/.claude/skills から ~/.agents/skills へリンクを張る）。
+    follow_top なら、root の直下に置かれたリンクも外までたどる（自分の端末のコマンドなど。エージェントも読むため）。
     """
     out: list[Path] = []
     base = real(root)
@@ -152,7 +157,7 @@ def walk(root: Path, cov: Coverage, skip_dirs: frozenset[str] = frozenset({".git
                 if d in skip_dirs or (stop and real(p) in stop):
                     continue
                 if p.is_symlink():
-                    if inside(p, base):
+                    if inside(p, base) or (follow_top and here == base):
                         stack.append(real(p))
                     else:
                         cov.skip(p, "フォルダの外を指すリンク")
@@ -161,7 +166,7 @@ def walk(root: Path, cov: Coverage, skip_dirs: frozenset[str] = frozenset({".git
             dirs[:] = keep
             for name in sorted(files):
                 p = here / name
-                if p.is_symlink() and not inside(p, base):
+                if p.is_symlink() and not inside(p, base) and not (follow_top and here == base):
                     cov.skip(p, "フォルダの外を指すリンク")
                     continue
                 if len(out) >= limit:

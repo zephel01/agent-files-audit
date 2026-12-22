@@ -104,7 +104,7 @@ class Auditor:
             m = re.search(r"\b(?:const|let|var)\s+PRESET_GRAMMAR\s*=\s*['\"`]", b.text)
             if m:
                 self.rep.add("CRITICAL", "ioc.marker", "LeaderboardCoup のコードに出てくる変数 PRESET_GRAMMAR があります", "", [rel(b.path)], u.root)
-            hit = [d for d in self.ioc.domains if d in b.text.lower()]
+            hit = self.ioc.find_hosts(b.text)
             if hit:
                 self.rep.add("WARN" if is_doc(b) else "CRITICAL", "ioc.domain", "既知の悪性ホスト名があります", "",
                              [f"{rel(b.path)}: {', '.join(d.replace('.', '[.]') for d in hit)}"], u.root)
@@ -171,11 +171,11 @@ class Auditor:
                          "普通は npm から入れるものです。本物と同じ中身か、確かめる手がかりがありません。", pk, u.root)
 
     # ---- 指示ファイル・フック・設定 ----------------------------------------
-    def loose(self, name: str, root: Path, paths: list[Path], is_skill: bool = False) -> None:
+    def loose(self, name: str, root: Path, paths: list[Path], is_skill: bool = False, follow_top: bool = False) -> None:
         fs: list[Path] = []
         for p in paths:
             if p.is_dir():
-                fs += files.walk(p, self.rep.coverage)
+                fs += files.walk(p, self.rep.coverage, follow_top=follow_top)
             else:
                 fs.append(p)
         self.unit(Unit(name, root, fs, is_skill))
@@ -315,8 +315,7 @@ class Auditor:
                 sig = code_check.signals(who, text)
                 if sig.blob >= code_check.BLOB_MIN and sig.decode and sig.dynexec:
                     add("CRITICAL", "mcp.hidden", f"{label}: 隠しコードを展開して動かしています", who)
-            low = " ".join([s.command_text, s.url, s.helper]).lower()
-            bad = [x for x in self.ioc.domains if x in low]
+            bad = self.ioc.find_hosts(" ".join([s.command_text, s.url, s.helper]))
             if bad:
                 add("CRITICAL", "ioc.domain", "MCP の設定に、既知の悪性ホスト名があります", f"{who}（{', '.join(x.replace('.', '[.]') for x in bad)}）")
             for pk in mcp_check.packages(s.tokens):
@@ -332,9 +331,14 @@ class Auditor:
                     add("CRITICAL", "ioc.package", "既知の悪性パッケージを MCP サーバーとして動かしています", f"{who}（{pk.eco}: {pk.name}、記録: {rec}）")
                 elif not pk.version:
                     add("INFO", "mcp.unpinned", _UNPINNED, f"{who}（{pk.name}）")
-            kind = mcp_check.plain_http(s.url)
-            if kind:
-                add("WARN" if kind == "public" else "INFO", "mcp.http", "MCP サーバーとの通信が暗号化されていません（http://）", who)
+            for url in s.urls:
+                at = f"{who}（{mcp_check.origin(url)}）" if url != s.url else who
+                kind = mcp_check.plain_http(url)
+                if kind:
+                    add("WARN" if kind == "public" else "INFO", "mcp.http", "MCP サーバーとの通信が暗号化されていません（http://）", at)
+                odd = mcp_check.odd_host(url)
+                if odd:
+                    add("WARN", "mcp.endpoint", f"MCP サーバーの接続先が、{odd}です", at)
             if s.trust:
                 add("WARN", "mcp.trust", "このサーバーのツールを、確認なしで実行する設定です（trust = true）", who)
             for f in mcp_check.scripts(s, base, plugin_root, discover.home(), _CODE_EXTS):

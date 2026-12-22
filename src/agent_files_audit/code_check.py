@@ -138,8 +138,10 @@ def signals(path: str, text: str) -> CodeSignals:
     raw_blob, sig.blob = _blob_len(text, norm)
     has_vm = bool(_VM_MODULE.search(text) or _VM_MODULE.search(norm))
     for rx, name in ((_DECODE, "decode"), (_DYNEXEC, "dynexec"), (_FETCH, "fetch")):
+        if name == "fetch" and not sig.dynexec:       # 実行する処理と揃ったときだけ使う。大きなファイルで遅いので省く
+            continue
         raw = {m.group(0).strip()[:40] for m in rx.finditer(text)}
-        allhit = raw | {m.group(0).strip()[:40] for m in rx.finditer(norm)}
+        allhit = raw if norm == text else raw | {m.group(0).strip()[:40] for m in rx.finditer(norm)}
         if name == "dynexec" and not has_vm:
             allhit = {h for h in allhit if not _VM_ONLY.fullmatch(h)}
             raw &= allhit
@@ -270,15 +272,44 @@ def decode_powershell(command: str) -> str:
     return s if s and sum(c.isascii() and (c.isprintable() or c in "\r\n\t") for c in s) >= 0.95 * len(s) else ""
 
 
+MAX_MENTIONS = 1000
+# 認証情報のファイルに実際に触れている形。名前だけなら、除外の一覧や説明文にも出てくる
+_ACCESS = re.compile(
+    r"\b(?:cat|cp|mv|scp|rsync|curl|wget|tar|zip|base64|open|type|gc)\b\s*\(?|readFile|createReadStream|copyFile|read_text|read_bytes|Get-Content|Copy-Item"
+    r"|~[/\\]|\$\{?HOME|homedir|expanduser|Path\.home|USERPROFILE|APPDATA|/(?:Users|home|root)/|\bjoin\s*\(|\bresolve\s*\(|upload|exfil", re.I)
+_ANY_NET = re.compile(r"\b(?:curl|wget|nc|scp|rsync|socket|requests|httpx|aiohttp|urllib|http\.client|net\.connect|WebSocket|sendBeacon|dgram)\b", re.I)
+# よく知られた導入スクリプトを、文章の中で「Try `curl … | sh`」と案内する形
+_INSTALL_HINT = re.compile(
+    r"\b(?:try|run|use|using|with|via|or|install|installed)\s*:?\s`curl\s+(?:-[a-zA-Z]+\s+)*https://"
+    r"(?:astral\.sh/uv/install\.sh|bun\.(?:sh|com)/install|deno\.land/install\.sh|sh\.rustup\.rs|get\.docker\.com|claude\.ai/install\.sh)/?"
+    r"\s*\|\s*(?:ba|z|da)?sh`", re.I)
+
+
+def _mention_only(p: Pattern, text: str, m: re.Match) -> bool | None:
+    """実行や読み取りではなく、名前や案内として書かれているだけか。None なら、通信の有無で決める。"""
+    if p.id == "secret.path":
+        if _ACCESS.search(text, max(0, m.start() - 120), min(len(text), m.end() + 120)):
+            return False
+        a, b = text[max(0, m.start() - 1): m.start()], text[m.end(): m.end() + 1]
+        # ".netrc" のように文字列そのものなら、離れた所で読むのに使われるかもしれない
+        return None if a and a in "'\"`" and a == b else True
+    if p.id == "sh.pipe":
+        return any(h.start() <= m.start() < h.end() for h in _INSTALL_HINT.finditer(text, max(0, m.start() - 200), min(len(text), m.end() + 2)))
+    return False
+
+
 def scan_commands(text: str, code: bool = False) -> list[Hit]:
-    """code=True のときは、コメントだけの行を飛ばす（動かないため）。"""
+    """code=True のときは、コメントだけの行を飛ばし、名前や案内だけのものを INFO に下げる（動かないため）。"""
     out: list[Hit] = []
     # before を持つパターンはどれもダウンロードの語が要る。その近くだけを詳しく調べる
     dl = [m.start() for m in _DOWNLOADER.finditer(text)]
+    net: bool | None = None
     for p in COMMANDS:
         if p.before and not dl:
             continue
-        pos = 0
+        pos, weak = 0, None
+        tries = MAX_MENTIONS
+        line, mark = 0, 0        # 今の行の先頭と、改行を探し終えた位置（何度も先頭から探し直さない）
         while m := p.rx.search(text, pos):
             # 1行が極端に長いファイルでも遅くならないよう、行全体を切り出す前に近くだけを見る
             if p.before:
@@ -292,7 +323,9 @@ def scan_commands(text: str, code: bool = False) -> list[Hit]:
             if p.before and not p.before.search(near):
                 pos = m.end()
                 continue
-            s = text.rfind("\n", 0, m.start()) + 1
+            nl = text.rfind("\n", mark, m.start())
+            line, mark = nl + 1 if nl != -1 else line, m.start()
+            s = line
             if code and _COMMENT_LINE.match(text, s, m.start() + 1):
                 e = text.find("\n", m.end())
                 if e == -1:
@@ -301,6 +334,16 @@ def scan_commands(text: str, code: bool = False) -> list[Hit]:
                 continue
             off = max(s, m.start() - 60)
             snippet = text[off: off + 180].split("\n", 1)[0]
+            only = _mention_only(p, text, m) if code and tries > 0 else False      # 大量に並べて時間を使わせるものは、下げない
+            tries -= 1
+            if only is None:
+                if net is None:
+                    net = bool(_ANY_NET.search(text) or _FETCH.search(text))
+                only = not net
+            if only:                # ほかの場所に本物があるかもしれないので、続けて探す
+                weak = weak or Hit(p, text.count("\n", 0, m.start()) + 1, snippet, "INFO")
+                pos = m.end()
+                continue
             hit = Hit(p, text.count("\n", 0, m.start()) + 1, snippet, p.severity)
             if p.id == "ps.encoded":
                 e = text.find("\n", m.end())
@@ -308,5 +351,8 @@ def scan_commands(text: str, code: bool = False) -> list[Hit]:
                 if hit.decoded and not _PS_RISK.search(hit.decoded):
                     hit.severity = "WARN"
             out.append(hit)
+            weak = None
             break       # 1ファイルにつき、同じ種類は最初の1か所
+        if weak:
+            out.append(weak)
     return out

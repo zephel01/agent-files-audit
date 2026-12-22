@@ -29,12 +29,18 @@ class Ioc:
         for k in ("source_warn_hosts", "domains", "windows_files", "windows_dirs"):
             getattr(self, k).extend(x for x in d.get(k, []) if x not in getattr(self, k))
         self.packages.update({k.lower(): v for k, v in d.get("packages", {}).items()})
+        self.domains = [d.lower() for d in self.domains]
         self.updated = max(self.updated, d.get("updated", ""))
 
     def match_source(self, source: str) -> str | None:
         """'owner/repo'・URL・ホスト名のどれでも照合する。"""
         n = normalize_source(source)
         return self.sources.get(n) or self.sources.get(n.split("/")[0])
+
+    def find_hosts(self, text: str) -> list[str]:
+        """文章に含まれる既知の悪性ホスト。別の名前や番号の一部には一致させない。"""
+        low = text.lower()
+        return [d for d in self.domains if d in low and re.search(rf"(?<![\w-]){re.escape(d)}(?![\w-])", low)]
 
     def match_package(self, eco: str, name: str, version: str = "") -> str | None:
         """悪性として登録された版なら、その記録の番号。version が空なら、最新版が入るものとして見る。

@@ -166,7 +166,7 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | `instr.invisible`<br>`instr.comment`<br>`instr.hide` | CRITICAL<br>〜 INFO | 見えない文字、コメント内の指示、ユーザーに隠す文 |
 | `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | 確認なしのシェル実行、スキルが持つフック |
 | `hook.*` | CRITICAL<br>〜 INFO | 自動で動くコマンドと、呼び出し先のスクリプト |
-| `mcp.*` | CRITICAL<br>〜 INFO | MCP サーバーの起動コマンド、`headersHelper`、呼び出し先のスクリプト。`http://` の接続、`trust = true`、版を固定していないパッケージ（INFO）も表示。引数・環境変数・URL のパスは表示しない |
+| `mcp.*` | CRITICAL<br>〜 INFO | MCP サーバーの起動コマンド、`headersHelper`、呼び出し先のスクリプト。`http://` の接続、相手を確かめにくい接続先、`trust = true`、版を固定していないパッケージ（INFO）も表示。引数・環境変数・URL のパスは表示しない |
 | `ioc.package` | CRITICAL | 既知の悪性 npm / PyPI パッケージで動く MCP サーバー |
 | `settings.autoapprove` | WARN | エージェントが確認なしでコマンドを動かす設定 |
 | `cmd.*` | CRITICAL<br>〜 INFO | リバースシェル、エンコード済み PowerShell など。エンコード済みの PowerShell は中身を戻して表示し、危険な処理がなければ WARN。文書の中では1段下げる |

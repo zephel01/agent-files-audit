@@ -30,9 +30,10 @@ PROJECT_PATHS: dict[str, str] = {
     ".claude/hooks": "hooks", ".cursor/hooks.json": "hooks", ".cursor/hooks": "hooks", ".codex/hooks.json": "hooks",
     ".claude/settings.json": "settings", ".claude/settings.local.json": "settings", ".codex/config.toml": "settings",
     ".vscode/tasks.json": "settings", ".aider.conf.yml": "settings", "opencode.json": "settings",
-    ".mcp.json": "mcp", ".cursor/mcp.json": "mcp",
+    ".mcp.json": "mcp", ".cursor/mcp.json": "mcp", ".vscode/mcp.json": "mcp", ".gemini/settings.json": "settings",
     "skills-lock.json": "locks",
 }
+PLUGIN_MCP = (".mcp.json", "plugin.json", "gemini-extension.json")
 SKIP_DIRS = {"node_modules", ".venv", "venv", ".git", "__pycache__", ".cache", "dist", "build", "target", ".next",
              ".tox", ".mypy_cache", ".pytest_cache", "Library", ".Trash"}
 

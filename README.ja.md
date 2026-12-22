@@ -110,15 +110,17 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | ツール | スキルのほかに見るもの |
 |---|---|
 | 共通（`~/.agents`） | AGENTS.md、`npx skills` の記録 |
-| Claude Code | CLAUDE.md、agents、commands、hooks、プラグイン、settings、MCP の一覧 |
+| Claude Code | CLAUDE.md、agents、commands、hooks、プラグイン、settings、MCP サーバー |
 | Codex CLI | AGENTS.md、prompts、hooks、プラグイン、config.toml |
-| Cursor | rules、commands、hooks、MCP の一覧 |
+| Cursor | rules、commands、hooks、MCP サーバー |
 | Hermes Agent | SOUL.md、hooks、配布元の記録 |
 | OpenClaw | AGENTS.md、SOUL.md、hooks |
 | Gemini CLI / Antigravity | GEMINI.md、commands、extensions |
 | Grok | GROK.md、プラグイン |
 | opencode | AGENTS.md、agent、command、プラグイン、opencode.json |
-| そのほか（Qwen・Kiro・Windsurf など） | ―（スキルだけ） |
+| Claude デスクトップアプリ | MCP サーバー |
+| VS Code / GitHub Copilot | MCP サーバー、リポジトリの tasks.json |
+| そのほか（Qwen・Kiro・Windsurf など） | ―（スキルだけ。Windsurf は MCP サーバーも） |
 
 置き場所は公式ドキュメントと `npx skills` の対応一覧などから集めたもので、全部を実機で確かめたわけではありません。`agent-files-audit list -v` で確認し、違っていれば下の方法で直せます。
 
@@ -140,6 +142,8 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 | `instr.invisible`<br>`instr.comment`<br>`instr.hide` | CRITICAL<br>〜 INFO | 見えない文字、コメント内の指示、ユーザーに隠す文 |
 | `skill.allowed_tools`<br>`skill.hooks` | WARN<br>INFO | 確認なしのシェル実行、スキルが持つフック |
 | `hook.*` | CRITICAL<br>〜 INFO | 自動で動くコマンドと、呼び出し先のスクリプト |
+| `mcp.*` | CRITICAL<br>〜 INFO | MCP サーバーの起動コマンド、`headersHelper`、呼び出し先のスクリプト。`http://` の接続、`trust = true`、版を固定していないパッケージ（INFO）も表示。引数・環境変数・URL のパスは表示しない |
+| `ioc.package` | CRITICAL | 既知の悪性 npm / PyPI パッケージで動く MCP サーバー |
 | `settings.autoapprove` | WARN | エージェントが確認なしでコマンドを動かす設定 |
 | `cmd.*` | CRITICAL<br>〜 INFO | リバースシェル、エンコード済み PowerShell など。エンコード済みの PowerShell は中身を戻して表示し、危険な処理がなければ WARN。文書の中では1段下げる |
 | `host.trace` | CRITICAL | `dxgibudget.exe` など、Windows に残る痕跡（WSL からも確認） |
@@ -152,7 +156,8 @@ agent-files-audit scan ./review           # 入れる前のリポジトリを検
 - 圧縮ファイル、20MB を超えるファイル、種類の分からないバイナリの中身。5MB を超えるテキストは、1回の検査で合計 100MB まで調べ、残りは「検査できず」に数えます
 - 高度な難読化、実行時にだけ組み立てられるコード
 - 文章の意味だけで危険な指示を見分けること
-- MCP サーバーの検査（一覧の表示だけ）
+- MCP サーバーが返すツールの説明文。サーバーは起動も接続もしません。手元のサーバーは、起動するスクリプトだけを検査します
+- YAML で書く MCP 設定（Hermes など）と、名前に `mcp` を含まない悪性パッケージ
 - このリポジトリ自身を「検出なし」にすること。IOC の定義とテストに検出対象の文字列が入っているため、`scan .` は「危険」になります
 - 感染していないことの証明。Windows の痕跡は、既知のファイル名だけを見ています
 
@@ -170,7 +175,7 @@ python -m pytest
 
 テストに検体は使いません。隠しコードの中身は、文字を表示するだけの無害なものです。
 
-ツールの探し方は [relic-backup](https://github.com/zephel01/relic-backup)、出力と危険パターンの一部は [hf-model-audit](https://github.com/zephel01/hf-model-audit) を元にしています。LeaderboardCoup の配布元一覧は JFrog Security Research の公開データです。
+ツールの探し方は [relic-backup](https://github.com/zephel01/relic-backup)、出力と危険パターンの一部は [hf-model-audit](https://github.com/zephel01/hf-model-audit) を元にしています。LeaderboardCoup の配布元一覧は JFrog Security Research の公開データです。悪性の MCP パッケージの一覧は [OpenSSF Malicious Packages](https://github.com/ossf/malicious-packages)（Apache-2.0）から作っています。更新は `tools/update_mcp_packages.py` で行います。
 
 変更履歴: [CHANGELOG.md](CHANGELOG.md)
 

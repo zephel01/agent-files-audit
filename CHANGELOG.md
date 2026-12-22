@@ -4,6 +4,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-22
+
+### Added
+- MCP servers are now checked, not only listed: start commands, `headersHelper`, the scripts they call, `http://` connections, Gemini CLI's `trust`, and packages without a fixed version. Nothing is started or contacted.
+- MCP servers started from known malicious npm / PyPI packages are CRITICAL (`ioc.package`). 206 names from OpenSSF Malicious Packages; for hijacked packages only the bad versions match.
+- MCP settings are also read from Gemini CLI, VS Code, Claude Desktop, Windsurf, GitHub Copilot, and Claude Code / Gemini plugins.
+- `--ioc` files accept `packages`.
+
+### Fixed
+- The MCP list could print credentials embedded in a server's URL or command. Only the command name or host is shown now.
+
 ## [0.1.2] - 2026-12-22
 
 ### Fixed
@@ -38,7 +49,8 @@ First run on a real Mac reported five CRITICAL findings. Four were confirmed as 
 - Checks for hidden code, fake or bundled packages, auto-run instructions, load-time commands, invisible text, broad `allowed-tools`, hooks, auto-approve settings, skill sources and Windows traces.
 - IOCs for LeaderboardCoup: 521 sources from JFrog's public CSVs (as of 2026-12-22).
 
-[Unreleased]: https://github.com/zephel01/agent-files-audit/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/zephel01/agent-files-audit/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/zephel01/agent-files-audit/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/zephel01/agent-files-audit/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/zephel01/agent-files-audit/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/zephel01/agent-files-audit/releases/tag/v0.1.0

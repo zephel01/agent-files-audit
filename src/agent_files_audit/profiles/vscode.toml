@@ -1,0 +1,5 @@
+name = "vscode"
+title = "VS Code / GitHub Copilot"
+
+[paths]
+mcp = ["~/Library/Application Support/Code/User/mcp.json", "$APPDATA/Code/User/mcp.json", "~/.config/Code/User/mcp.json", "~/.copilot/mcp-config.json"]

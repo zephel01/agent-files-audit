@@ -6,10 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.1.1] - 2026-12-22
 
-First run on a real Mac reported five CRITICAL findings; the ones that could be checked were false positives.
+First run on a real Mac reported five CRITICAL findings. Four were confirmed as false positives; the fifth (large bundles shipped with Codex) was not verified.
 
 ### Fixed
-- Word lists (such as environment variable names) and charset tables are no longer counted as long encoded strings.
+- Word lists (such as environment variable names), long identifiers made of words (such as TypeScript diagnostic names) and charset tables are no longer counted as long encoded strings.
+- "Do not tell the user to run X" is no longer reported as hiding something from the user.
 - `runInContext` / `runInNewContext` count as code execution only when Node's `vm` module is used.
 - Large bundles where a long string, decoding and execution are all present but not linked are now WARN (`code.bundle`) instead of CRITICAL. If the string reaches the decoder, the finding stays CRITICAL.
 - A genuine `.DS_Store` no longer turns the verdict into WARN. The name alone is not trusted.

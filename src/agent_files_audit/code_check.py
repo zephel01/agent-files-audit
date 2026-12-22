@@ -53,6 +53,15 @@ def _is_table(s: str) -> bool:
     return len(v) > 1 and sum(b - a == 1 for a, b in zip(v, v[1:])) >= 0.9 * (len(v) - 1)
 
 
+def _is_phrase(s: str) -> bool:
+    """単語を _ や - でつないだ長い名前（TypeScript のエラーメッセージの名前など）。Base64 では _ と - は数%しか出ない。"""
+    return s.count("_") + s.count("-") >= 0.08 * len(s) and not _looks_encoded(s)
+
+
+def _is_plain(s: str) -> bool:
+    return _is_table(s) or _is_phrase(s)
+
+
 def _looks_encoded(s: str) -> bool:
     """カンマ区切りの文字列をつないだものが、単語の一覧ではなく符号化されたデータに見えるか。
 
@@ -71,17 +80,17 @@ def _looks_encoded(s: str) -> bool:
 
 def _blob_len(text: str, norm: str) -> tuple[int, int]:
     """(元の文章にある長い文字列, 分割をつないだ後の長い文字列) の長さ。"""
-    raw = [m.group(0) for m in _BLOB.finditer(text) if not _is_table(m.group(0))]
+    raw = [m.group(0) for m in _BLOB.finditer(text) if not _is_plain(m.group(0))]
     best = max((len(b) for b in raw), default=0)
     if norm == text:
         return best, best
     # + や改行でつないだものは、そのまま数える
     plus = _unescape(_join(text, _JOIN_PLUS))
-    joined = max([best] + [len(m.group(0)) for m in _BLOB.finditer(plus) if not _is_table(m.group(0))])
+    joined = max([best] + [len(m.group(0)) for m in _BLOB.finditer(plus) if not _is_plain(m.group(0))])
     # カンマで並べたものは、単語の一覧（環境変数名など）を除く
     for m in _BLOB.finditer(norm):
         b = m.group(0)
-        if len(b) <= joined or _is_table(b):
+        if len(b) <= joined or _is_plain(b):
             continue
         if _JOIN_CALL.match(norm, m.end()) or ".join(" in norm[max(0, m.start() - 12): m.start()] or _looks_encoded(b):
             joined = len(b)
@@ -164,7 +173,7 @@ def _linked(text: str, joined: bool = False) -> bool:
     for m in _BLOB.finditer(text):
         s = m.group(0)
         # WebAssembly の部品は展開してもスクリプトにならない。つないだ後の文字列は、単語の一覧を除く
-        if _is_table(s) or s.startswith(_WASM) or (joined and not _looks_encoded(s)):
+        if _is_plain(s) or s.startswith(_WASM) or (joined and not _looks_encoded(s)):
             continue
         if near(m.start(), m.end()):
             return True
